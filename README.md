@@ -10,7 +10,7 @@ Archived builds: https://hacastro.github.io/drgpt-hologram/v3.html, https://haca
 1. Open the link in Safari or Chrome.
 2. Pick **Flat screen** (phone standing up, tablet, laptop) or **Folded like a laptop** (foldable phone, fold running left to right).
 3. Tap **Start eye tracking** and allow the camera. Sit centered, about an arm's length away.
-4. Close one eye and lean slowly side to side.
+4. Keep moving: close one eye and lean slowly side to side. The 3D only appears while your view changes.
 5. In **Settings**, tap **Match a bank card** and size the outline to a real card. In fold mode, set **Fold opening** to the angle you see from the side.
 
 Keys on a laptop: 1 heart, 2 DR GPT™ logo, 3 Harvey portrait, 4 DNA, 5 molecule, F toggles fold mode, H hides the controls, Esc closes panels.
@@ -20,6 +20,11 @@ Keys on a laptop: 1 heart, 2 DR GPT™ logo, 3 Harvey portrait, 4 DNA, 5 molecul
 - `app.js` is the app code loaded by the page on harveycastromd.com, served through jsDelivr pinned to a commit.
 - `index.html` forwards to the page on harveycastromd.com.
 - `v1.html`, `v2.html`, `v3.html` are archived standalone builds.
+
+## What changed in v3.4
+
+- Keep-moving coach: if your head stays still for a few seconds while eye tracking, a short animated card asks you to lean side to side, then gets out of the way as soon as you move.
+- Clearer start screen: the 3D only appears while your view changes, so the steps now say to keep moving.
 
 ## What changed in v3
 

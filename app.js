@@ -1,4 +1,4 @@
-/* DR GPT Hologram v3.3. ES5. (c) 2026 Harvey Castro, MD, MBA. All rights reserved. */
+/* DR GPT Hologram v3.4. ES5. (c) 2026 Harvey Castro, MD, MBA. All rights reserved. */
 (function () {
 'use strict';
 /* DR GPT Hologram v2. ES5 only. Original code for DR GPT Labs. */
@@ -806,7 +806,8 @@ function startCamera() {
         trackBtn(true);
         $('iCam').disabled = false; $('iCam').textContent = 'Start eye tracking';
         say('');
-        toast('Close one eye and lean slowly side to side');
+        mv.camStart = Date.now(); mv.samples = []; mv.lastHint = 0;
+        toast('Keep moving: close one eye and lean slowly side to side', 3600);
         pump();
       });
     }, function () {
@@ -856,8 +857,77 @@ function onFace(res) {
   goal.y = fy.f(-(px.y - 0.5) * vh * z / f, now, minCut, beta);
   goal.z = fz.f(z, now, minCut * 0.6, beta);
   status('ok', 'Eye tracking', Math.round(goal.z) + ' cm');
+  mvSample(goal.x, now);
   drawPreview(A, B);
 }
+
+/* stronger start-screen wording: movement is what makes the 3D appear */
+(function () {
+  var intro = $('intro'); if (!intro) { return; }
+  var li = intro.querySelectorAll('ol li'), i;
+  for (i = 0; i < li.length; i++) {
+    if (/lean slowly side to side/i.test(li[i].textContent)) {
+      li[i].innerHTML = '<b>Keep moving.</b> Close one eye and lean slowly side to side, up and down. The 3D only appears while your view changes. Holding still makes it look flat.';
+    }
+  }
+  var ul = intro.querySelector('.tips ul');
+  if (ul) {
+    var first = document.createElement('li');
+    first.innerHTML = '<b>Move to see it.</b> Peek around the sides of the model like you would around a real object. Slow, steady moves look best.';
+    ul.insertBefore(first, ul.firstChild);
+  }
+})();
+
+/* ---------- move coach: the 3D only shows when the viewer moves ---------- */
+var mv = { samples: [], camStart: 0, shown: false, shows: 0, lastHint: 0, praised: false, el: null };
+(function () {
+  var host = $('drgpt-hologram') || document.body;
+  var st = document.createElement('style');
+  st.textContent = '#drgpt-hologram .mv-coach{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);z-index:30;max-width:300px;width:calc(100% - 48px);padding:18px 20px 16px;border-radius:20px;background:rgba(6,14,16,.86);border:1px solid rgba(127,214,201,.45);color:#f2fbf9;text-align:center;font:500 16px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;opacity:0;pointer-events:none;transition:opacity .35s,transform .35s;box-shadow:0 12px 40px rgba(0,0,0,.45)}' +
+    '#drgpt-hologram .mv-coach.on{opacity:1;transform:translate(-50%,-50%) scale(1);pointer-events:auto}' +
+    '#drgpt-hologram .mv-coach b{display:block;font-size:19px;margin:8px 0 4px;color:#7fd6c9}' +
+    '#drgpt-hologram .mv-coach svg{width:120px;height:64px;display:block;margin:0 auto}' +
+    '#drgpt-hologram .mv-coach .mv-head{animation:mvSway 2.2s ease-in-out infinite;transform-origin:60px 60px}' +
+    '#drgpt-hologram .mv-coach button{margin-top:12px;min-height:44px;padding:8px 18px;border-radius:999px;border:1px solid rgba(127,214,201,.6);background:transparent;color:#f2fbf9;font:600 15px system-ui,sans-serif}' +
+    '@keyframes mvSway{0%,100%{transform:translateX(-26px) rotate(-6deg)}50%{transform:translateX(26px) rotate(6deg)}}' +
+    '@media (prefers-reduced-motion:reduce){#drgpt-hologram .mv-coach .mv-head{animation:none}}';
+  document.head.appendChild(st);
+  var d = document.createElement('div');
+  d.className = 'mv-coach'; d.setAttribute('role', 'status'); d.setAttribute('aria-live', 'polite');
+  d.innerHTML = '<svg viewBox="0 0 120 64" aria-hidden="true"><path d="M18 34h-12m6-6l-6 6 6 6M102 34h12m-6-6l6 6-6 6" stroke="#7fd6c9" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<g class="mv-head"><circle cx="60" cy="28" r="16" fill="none" stroke="#f2fbf9" stroke-width="3"/><circle cx="54" cy="26" r="2.4" fill="#f2fbf9"/><path d="M63 26h6" stroke="#f2fbf9" stroke-width="2.4" stroke-linecap="round"/><path d="M40 62c2-10 10-16 20-16s18 6 20 16" fill="none" stroke="#f2fbf9" stroke-width="3"/></g></svg>' +
+    '<b>Keep moving</b><span>Lean slowly side to side, like peeking around a corner. Standing still makes it look flat.</span><br><button type="button">Got it</button>';
+  host.appendChild(d);
+  d.querySelector('button').addEventListener('click', function () { mvHide(); mv.lastHint = Date.now() + 8000; });
+  mv.el = d;
+})();
+function mvShow() { if (!mv.el || mv.shown) { return; } mv.shown = true; mv.shows++; mv.lastHint = Date.now(); mv.el.className = 'mv-coach on'; }
+function mvHide() { if (!mv.el) { return; } mv.shown = false; mv.el.className = 'mv-coach'; }
+function mvRange(ms, now) {
+  var lo = 1e9, hi = -1e9, i, s, n = 0;
+  for (i = mv.samples.length - 1; i >= 0; i--) {
+    s = mv.samples[i]; if (now - s.t > ms) { break; }
+    if (s.x < lo) { lo = s.x; } if (s.x > hi) { hi = s.x; } n++;
+  }
+  return n < 3 ? 0 : hi - lo;
+}
+function mvSample(x, now) {
+  mv.samples.push({ t: now, x: x });
+  while (mv.samples.length && now - mv.samples[0].t > 5000) { mv.samples.shift(); }
+}
+setInterval(function () {
+  var now = Date.now();
+  if (mode !== 'camera' || !lastFace || now - lastFace > 1200) { if (mode !== 'camera') { mvHide(); } return; }
+  var still = mvRange(4000, now) < 1.5;      /* less than 1.5 cm of head travel in 4 s */
+  var moving = mvRange(1500, now) > 3;       /* 3 cm or more in the last 1.5 s */
+  if (mv.shown && moving) {
+    mvHide();
+    if (!mv.praised) { mv.praised = true; toast('That is it. Keep moving to look around the sides.', 3200); }
+    return;
+  }
+  var wait = mv.shows === 0 ? 2500 : (mv.shows < 4 ? 9000 : 20000);
+  if (!mv.shown && still && now - mv.camStart > 2500 && now - mv.lastHint > wait) { mvShow(); }
+}, 400);
 
 /* ---------- render loop ---------- */
 var t0 = Date.now(), lastT = Date.now();
