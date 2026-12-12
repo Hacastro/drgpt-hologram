@@ -17,7 +17,7 @@ var RM = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: red
 var DEF = {
   sw: Math.round(window.innerWidth / (isTouch ? 60 : 40) * 10) / 10,
   depth: 0, pop: 45, smooth: 50, k: 100, flip: false, eye: 'both',
-  room: true, spin: !RM, model: 'heart', layout: 'flat', angle: 110, fold: 50, preview: true
+  room: true, spin: !RM, model: 'holoheart', layout: 'flat', angle: 110, fold: 50, preview: true
 };
 DEF.depth = Math.min(40, Math.max(4, Math.round(DEF.sw * 1.2)));
 var S = {};
@@ -565,6 +565,7 @@ function reliefModel(src, depthSrc, label, aspect) {
 
 /* Harvey's real 3D scan (BlueVishnu, NextMed Health 2025), slimmed for phones */
 var SCAN_BASE = 'https://cdn.jsdelivr.net/gh/Hacastro/drgpt-hologram@c51a7949f7070bb0824002a89fe6a02e6dc276f6/';
+var HOLO_BASE = 'https://cdn.jsdelivr.net/gh/Hacastro/drgpt-hologram@73b7b1c5108561e59e9e2f0ce22d7f47900fcca1/';
 var scanCache = {};
 function scanModel(file, label) {
   var grp = new THREE.Group();
@@ -594,6 +595,82 @@ function scanModel(file, label) {
   }
   return grp;
 }
+/* Hologram heart: a mesh made from Harvey's Higgsfield concept frame, drawn as glowing light */
+var HOLO_VS = [
+  'varying vec3 vN; varying vec3 vV; varying vec2 vUv; varying float vY;',
+  'void main(){',
+  '  vUv = uv;',
+  '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+  '  vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);',
+  '  vY = (modelMatrix * vec4(position, 1.0)).y;',
+  '  gl_Position = projectionMatrix * mv;',
+  '}'].join('\n');
+var HOLO_FS = [
+  'uniform sampler2D map; uniform float hasMap; uniform float uTime;',
+  'varying vec3 vN; varying vec3 vV; varying vec2 vUv; varying float vY;',
+  'void main(){',
+  '  vec3 tex = hasMap > 0.5 ? texture2D(map, vUv).rgb : vec3(0.5);',
+  '  float lum = dot(tex, vec3(0.299, 0.587, 0.114));',
+  '  float warm = clamp((tex.r - tex.b) * 2.5, 0.0, 1.0);',
+  '  float fres = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);',
+  '  vec3 teal = vec3(0.50, 0.95, 0.88); vec3 coral = vec3(1.0, 0.42, 0.32);',
+  '  float side = clamp(-normalize(vN).x * 1.3 - 0.05, 0.0, 1.0);',
+  '  vec3 body = mix(teal, coral, max(warm * 0.9, side * 0.9)) * (0.25 + lum * 0.9);',
+  '  float scan = 0.85 + 0.15 * sin(vY * 70.0 - uTime * 3.0);',
+  '  vec3 col = (body + mix(teal, coral, side * 0.75) * fres * 1.6) * scan;',
+  '  float a = clamp(0.16 + lum * 0.35 + fres * 0.9, 0.0, 1.0);',
+  '  gl_FragColor = vec4(col * a, a);',
+  '}'].join('\n');
+function holoHeartModel() {
+  var file = 'holo_heart.glb';
+  var grp = new THREE.Group();
+  grp.userData = { size: 1, beat: true, sway: true, swayAmp: 0.5, label: 'Loading the hologram heart…' };
+  var uni = { uTime: { value: 0 } };
+  function show(scene) {
+    var obj = scene.clone(true), pts = [], k, pos;
+    obj.traverse(function (o) {
+      if (o.isMesh) {
+        var map = o.material && o.material.map;
+        o.material = new THREE.ShaderMaterial({
+          uniforms: { map: { value: map || null }, hasMap: { value: map ? 1 : 0 }, uTime: uni.uTime },
+          vertexShader: HOLO_VS, fragmentShader: HOLO_FS,
+          transparent: true, depthWrite: false, side: THREE.DoubleSide,
+          blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor
+        });
+        pos = o.geometry.attributes.position;
+        o.updateMatrixWorld(true);
+        for (k = 0; k < pos.count; k += 9) {
+          pts.push(new THREE.Vector3().fromBufferAttribute(pos, k).applyMatrix4(o.matrixWorld));
+        }
+      }
+    });
+    var box = new THREE.Box3().setFromObject(obj), c = new THREE.Vector3(), sz = new THREE.Vector3();
+    box.getCenter(c); box.getSize(sz);
+    obj.position.sub(c);
+    grp.add(obj);
+    /* sparkle dust on the surface, like the concept frame */
+    var arr = new Float32Array(pts.length * 3), i;
+    for (i = 0; i < pts.length; i++) {
+      arr[i * 3] = pts[i].x - c.x; arr[i * 3 + 1] = pts[i].y - c.y; arr[i * 3 + 2] = pts[i].z - c.z;
+    }
+    var pg = new THREE.BufferGeometry();
+    pg.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    var pm = new THREE.PointsMaterial({ color: 0xd9fff8, size: Math.max(sz.x, sz.y) * 0.006, transparent: true, opacity: 0.7,
+      blending: THREE.AdditiveBlending, depthWrite: false });
+    var sparks = new THREE.Points(pg, pm);
+    grp.add(sparks);
+    grp.userData.tick = function (t) { uni.uTime.value = t; pm.opacity = 0.55 + 0.2 * Math.sin(t * 2.3); };
+    grp.userData.size = Math.max(sz.x, sz.y) || 1;
+    grp.userData.label = 'Hologram heart, 72 bpm. AI-made illustration, not to scale';
+    if (current === grp) { $('hModel').textContent = grp.userData.label; placeModel(); }
+  }
+  if (scanCache[file]) { show(scanCache[file]); }
+  else {
+    new THREE.GLTFLoader().load(HOLO_BASE + file, function (g) { scanCache[file] = g.scene; show(g.scene); },
+      undefined, function () { if (current === grp) { $('hModel').textContent = 'The hologram heart could not load. Check the connection.'; } });
+  }
+  return grp;
+}
 function pickModel(m) {
   if (m === 'photo') { $('mSel').value = S.model; $('pfile').click(); return; }
   if (m === 'stl') { $('mSel').value = S.model; $('file').click(); return; }
@@ -611,6 +688,7 @@ function pickModel(m) {
   else if (m === 'atom') { setModel(atomModel()); }
   else if (m === 'earth') { setModel(earthModel()); }
   else if (m === 'pills') { setModel(pillsModel()); }
+  else if (m === 'holoheart') { setModel(holoHeartModel()); }
   else { setModel(heartModel()); }
 }
 function paintModels() { $('mSel').value = 'custom'; }
@@ -953,7 +1031,7 @@ toggle('tPrev', 'preview');
 $('tFace').addEventListener('click', faceToggle); pressed('tFace', !!S.noface);
 
 /* ---------- Sprint 3: stage loop, share, analytics preferences ---------- */
-var loopTimer = null, LOOP = ['heart', 'harvey', 'virus', 'neural', 'earth', 'logo', 'cells', 'dna'], loopI = 0;
+var loopTimer = null, LOOP = ['holoheart', 'harvey', 'virus', 'neural', 'earth', 'logo', 'cells', 'dna'], loopI = 0;
 function startLoop() {
   stopLoop();
   loopI = Math.max(0, LOOP.indexOf(S.model));
@@ -1003,6 +1081,7 @@ document.addEventListener('keydown', function (e) {
   if (e.target && e.target.tagName === 'INPUT') { return; }
   var k = e.key;
   if (k === '1') { pickModel('heart'); }
+  if (k === '0') { pickModel('holoheart'); }
   else if (k === '2') { pickModel('logo'); }
   else if (k === '3') { pickModel('harvey'); }
   else if (k === '4') { pickModel('dna'); }
@@ -1027,7 +1106,7 @@ window.addEventListener('resize', relayout);
 window.addEventListener('orientationchange', function () { setTimeout(relayout, 300); });
 
 setLayout(S.layout === 'fold' ? 'fold' : 'flat');
-pickModel(/^(dna|mol|logo|harvey)$/.test(S.model) ? S.model : 'heart');
+pickModel(/^(dna|mol|logo|harvey|holoheart)$/.test(S.model) ? S.model : 'holoheart');
 status('', 'Touch', '');
 frame();
 })();
