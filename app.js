@@ -657,15 +657,32 @@ canvas.addEventListener('pointerup', function () {
 var video = document.createElement('video');
 video.setAttribute('playsinline', ''); video.muted = true;
 var fm = null, busy = false, stream = null;
-var pv = $('cam'), pctx = pv.getContext('2d');
+var pv = $('cam'), pctx = pv.getContext('2d'), faceTipShown = false;
+pv.setAttribute('role', 'button'); pv.setAttribute('tabindex', '0');
+pv.setAttribute('aria-label', 'Camera preview. Tap to hide or show your face. Tracking keeps running.');
+function faceToggle() {
+  S.noface = !S.noface; save(); pressed('tFace', S.noface);
+  toast(S.noface ? 'Face hidden. Eye tracking is still on.' : 'Face preview on.');
+}
+pv.addEventListener('click', faceToggle);
+pv.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); faceToggle(); } });
 function drawPreview(A, B) {
   if (!S.preview || !video.videoWidth) { pv.className = ''; return; }
   pv.className = 'on';
   var w = pv.width, h = pv.height;
-  pctx.save();
-  pctx.translate(w, 0); pctx.scale(-1, 1); /* mirror, like a selfie */
-  pctx.drawImage(video, 0, 0, w, h);
-  pctx.restore();
+  if (S.noface) {
+    /* privacy view: tracking keeps running, only the eye dots and a face outline show */
+    pctx.fillStyle = '#0b1a1d'; pctx.fillRect(0, 0, w, h);
+    pctx.strokeStyle = 'rgba(127,214,201,.5)'; pctx.lineWidth = 1.5;
+    var cxp = (1 - (A.x + B.x) / 2) * w, cyp = (A.y + B.y) / 2 * h, rr = Math.max(14, Math.abs(A.x - B.x) * w * 1.6);
+    pctx.beginPath(); pctx.ellipse(cxp, cyp + rr * 0.35, rr, rr * 1.3, 0, 0, Math.PI * 2); pctx.stroke();
+  } else {
+    pctx.save();
+    pctx.translate(w, 0); pctx.scale(-1, 1); /* mirror, like a selfie */
+    pctx.drawImage(video, 0, 0, w, h);
+    pctx.restore();
+  }
+  if (!faceTipShown) { faceTipShown = true; toast('Tip: tap the preview to hide your face. Tracking keeps running.', 4200); }
   var pts = S.eye === 'left' ? [B] : (S.eye === 'right' ? [A] : [A, B]), i;
   pctx.fillStyle = '#ff5a4e';
   for (i = 0; i < pts.length; i++) {
@@ -843,7 +860,7 @@ function toggle(id, keyName) {
   pressed(id, S[keyName]);
   $(id).addEventListener('click', function () {
     S[keyName] = !S[keyName]; save(); pressed(id, S[keyName]);
-    room.visible = S.room;
+    room.visible = S.room; dust.visible = S.room;
   });
 }
 toggle('tFlip', 'flip'); toggle('tRoom', 'room'); toggle('tSpin', 'spin');
@@ -933,6 +950,7 @@ $('bTrack').addEventListener('click', function () {
   $('intro').className = ''; say('');
 });
 toggle('tPrev', 'preview');
+$('tFace').addEventListener('click', faceToggle); pressed('tFace', !!S.noface);
 
 /* ---------- Sprint 3: stage loop, share, analytics preferences ---------- */
 var loopTimer = null, LOOP = ['heart', 'harvey', 'virus', 'neural', 'earth', 'logo', 'cells', 'dna'], loopI = 0;
