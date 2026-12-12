@@ -401,6 +401,37 @@ function reliefModel(src, depthSrc, label, aspect) {
   return grp;
 }
 
+/* Harvey's real 3D scan (BlueVishnu, NextMed Health 2025), slimmed for phones */
+var SCAN_BASE = 'https://cdn.jsdelivr.net/gh/Hacastro/drgpt-hologram@12eacc2c51b8d0bfdc56b79e966355fe7be9cd14/';
+var scanCache = {};
+function scanModel(file, label) {
+  var grp = new THREE.Group();
+  grp.userData = { size: 1, label: 'Loading the 3D scan…', sway: true, swayAmp: 0.6 };
+  function show(scene) {
+    var obj = scene.clone(true);
+    obj.traverse(function (o) {
+      if (o.isMesh) {
+        /* the scan carries its own captured light, so show it unlit, as it was recorded */
+        var map = o.material && o.material.map;
+        o.material = new THREE.MeshBasicMaterial({ map: map, color: map ? 0xffffff : 0xe8b7a8 });
+        if (map) { map.anisotropy = renderer.capabilities.getMaxAnisotropy(); }
+      }
+    });
+    var box = new THREE.Box3().setFromObject(obj), c = new THREE.Vector3(), sz = new THREE.Vector3();
+    box.getCenter(c); box.getSize(sz);
+    obj.position.sub(c);
+    grp.add(obj);
+    grp.userData.size = Math.max(sz.x, sz.y) || 1;
+    grp.userData.label = label;
+    if (current === grp) { $('hModel').textContent = label; placeModel(); }
+  }
+  if (scanCache[file]) { show(scanCache[file]); }
+  else {
+    new THREE.GLTFLoader().load(SCAN_BASE + file, function (g) { scanCache[file] = g.scene; show(g.scene); },
+      undefined, function () { if (current === grp) { $('hModel').textContent = 'The 3D scan could not load. Check the connection.'; } });
+  }
+  return grp;
+}
 function pickModel(m) {
   if (m === 'photo') { $('mSel').value = S.model; $('pfile').click(); return; }
   if (m === 'stl') { $('mSel').value = S.model; $('file').click(); return; }
@@ -409,7 +440,9 @@ function pickModel(m) {
   if (m === 'dna') { setModel(dnaModel()); }
   else if (m === 'mol') { setModel(molModel()); }
   else if (m === 'logo') { setModel(logoModel()); }
-  else if (m === 'harvey') { setModel(harveyModel()); }
+  else if (m === 'harvey') { setModel(scanModel('harvey_scan_bust.glb', 'Harvey Castro, MD, MBA. Real 3D scan, NextMed Health 2025')); }
+  else if (m === 'body') { setModel(scanModel('harvey_scan_full.glb', 'Harvey Castro, MD, MBA. Full body 3D scan')); }
+  else if (m === 'portrait') { setModel(harveyModel()); }
   else { setModel(heartModel()); }
 }
 function paintModels() { $('mSel').value = 'custom'; }
