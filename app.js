@@ -75,6 +75,14 @@ scene.add(keyL);
 var rim = new THREE.PointLight(0xff8a7a, 0.6, 0);
 rim.position.set(-20, 5, -25);
 scene.add(rim);
+var rim2 = new THREE.PointLight(0x7fd6c9, 0.5, 0);
+rim2.position.set(22, 10, -30);
+scene.add(rim2);
+/* depth haze: the far wall fades, so near and far separate at a glance */
+scene.fog = new THREE.Fog(0x0b1a1d, 60, 200);
+/* floating dust spread through the whole room depth: the strongest parallax cue there is */
+var dust = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0x9fe3d9, size: 0.12, transparent: true, opacity: 0.55, depthWrite: false }));
+scene.add(dust);
 
 var room = new THREE.Group(), holder = new THREE.Group(), shadow = null;
 scene.add(room); scene.add(holder);
@@ -188,6 +196,17 @@ function buildRoom() {
     room.add(lines(pts, 0.22));
   }
   room.visible = S.room;
+  /* dust fills the room volume, front glass to back wall */
+  var dp = [], q, n2 = Math.round(90 + S.sw * 4);
+  for (q = 0; q < n2; q++) {
+    if (G.fold) { dp.push((Math.random() - 0.5) * S.sw, Math.random() * G.L1 * 1.1, G.L2 - Math.random() * (G.L2 + d)); }
+    else { dp.push((Math.random() - 0.5) * S.sw, (Math.random() - 0.5) * G.sh, -Math.random() * d); }
+  }
+  dust.geometry.dispose(); dust.geometry = new THREE.BufferGeometry();
+  dust.geometry.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3));
+  dust.material.size = Math.max(0.06, S.sw / 160);
+  dust.visible = S.room;
+  scene.fog.near = G.base.z + d * 0.4; scene.fog.far = G.base.z + d * 2.6;
 }
 
 /* dotted stage disc under the model */
@@ -271,6 +290,149 @@ function molModel() {
   grp.userData = { size: 3.6, label: 'Ring molecule, ball and stick. Illustration' };
   return grp;
 }
+
+/* ---------- v4 objects: picked for depth. Each has parts spread front to back, so parallax reads instantly ---------- */
+function fibSphere(n, r) {
+  var pts = [], i, y, rr, th, ga = Math.PI * (3 - Math.sqrt(5));
+  for (i = 0; i < n; i++) { y = 1 - (i / (n - 1)) * 2; rr = Math.sqrt(1 - y * y); th = ga * i; pts.push(v3(Math.cos(th) * rr * r, y * r, Math.sin(th) * rr * r)); }
+  return pts;
+}
+function virusModel() {
+  var grp = new THREE.Group(), R = 1, pts = fibSphere(46, R), i, dir, st, tip;
+  grp.add(new THREE.Mesh(new THREE.IcosahedronGeometry(R, 3), new THREE.MeshStandardMaterial({ color: 0x8fb8b2, roughness: 0.55, metalness: 0.05, flatShading: true })));
+  var stalkG = new THREE.CylinderGeometry(0.035, 0.05, 0.42, 8), tipG = new THREE.SphereGeometry(0.11, 12, 10);
+  var stalkM = new THREE.MeshStandardMaterial({ color: 0xd9e6e3, roughness: 0.5 }), tipM = new THREE.MeshStandardMaterial({ color: 0xff5a4e, roughness: 0.35, emissive: 0x3a0806 });
+  for (i = 0; i < pts.length; i++) {
+    dir = pts[i].clone().normalize();
+    st = new THREE.Mesh(stalkG, stalkM); st.position.copy(dir.clone().multiplyScalar(R + 0.19)); st.quaternion.setFromUnitVectors(v3(0, 1, 0), dir); grp.add(st);
+    tip = new THREE.Mesh(tipG, tipM); tip.position.copy(dir.clone().multiplyScalar(R + 0.43)); grp.add(tip);
+  }
+  grp.userData = { size: 3.1, label: 'Virus particle with spike proteins. Illustration, not to scale' };
+  return grp;
+}
+function rbcGeometry() {
+  var prof = [], i, n = 18, t, r, h;
+  for (i = 0; i <= n; i++) {
+    t = i / n; r = 0.02 + t * 0.48;
+    h = 0.07 + 0.16 * Math.pow(t, 2) * (1 - Math.pow(t, 6)) + 0.05 * (1 - t);
+    prof.push(new THREE.Vector2(r, h));
+  }
+  for (i = n; i >= 0; i--) { t = i / n; r = 0.02 + t * 0.48; h = 0.07 + 0.16 * Math.pow(t, 2) * (1 - Math.pow(t, 6)) + 0.05 * (1 - t); prof.push(new THREE.Vector2(r, -h)); }
+  return new THREE.LatheGeometry(prof, 32);
+}
+function cellsModel() {
+  var grp = new THREE.Group(), g = rbcGeometry(), cells = [], i, c;
+  var m = new THREE.MeshPhysicalMaterial({ color: 0xc8241c, roughness: 0.35, clearcoat: 0.5, emissive: 0x2a0402 });
+  for (i = 0; i < 34; i++) {
+    c = new THREE.Mesh(g, m);
+    c.userData = { x: Math.random() * 4 - 2, y: (Math.random() - 0.5) * 1.6, z: (Math.random() - 0.5) * 2.4, sp: 0.25 + Math.random() * 0.25, rx: Math.random() * 6, ry: Math.random() * 6, w: 0.4 + Math.random() };
+    c.scale.setScalar(0.55 + Math.random() * 0.25);
+    grp.add(c); cells.push(c);
+  }
+  grp.userData = { size: 3.4, label: 'Red blood cells flowing through a vessel. Illustration', noSpin: true,
+    tick: function (t, dt) {
+      var k, u;
+      for (k = 0; k < cells.length; k++) {
+        u = cells[k].userData; u.x += u.sp * dt; if (u.x > 2.1) { u.x = -2.1; }
+        cells[k].position.set(u.x, u.y + Math.sin(t * u.w + u.rx) * 0.06, u.z);
+        cells[k].rotation.set(u.rx + t * 0.3 * u.w, u.ry + t * 0.2, 0);
+      }
+    } };
+  return grp;
+}
+function neuralModel() {
+  var grp = new THREE.Group(), layers = [5, 7, 7, 4], nodes = [], L, i, j, z, y, nm, pts = [];
+  var nodeG = new THREE.SphereGeometry(0.11, 16, 12);
+  for (L = 0; L < layers.length; L++) {
+    z = 1.2 - L * 0.8; nodes.push([]);
+    for (i = 0; i < layers[L]; i++) {
+      y = (i - (layers[L] - 1) / 2) * 0.36;
+      nm = new THREE.Mesh(nodeG, new THREE.MeshStandardMaterial({ color: L === layers.length - 1 ? 0xff5a4e : 0x7fd6c9, emissive: 0x0d3a35, roughness: 0.3 }));
+      nm.position.set((L - 1.5) * 0.25, y, z); grp.add(nm); nodes[L].push(nm);
+    }
+  }
+  for (L = 0; L < layers.length - 1; L++) {
+    for (i = 0; i < nodes[L].length; i++) { for (j = 0; j < nodes[L + 1].length; j++) {
+      var a = nodes[L][i].position, b = nodes[L + 1][j].position; pts.push(a.x, a.y, a.z, b.x, b.y, b.z);
+    } }
+  }
+  grp.add(lines(pts, 0.5, 0x9fe3d9));
+  var pulse = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  var pulses = [], k; for (k = 0; k < 10; k++) { var pm = pulse.clone(); pm.userData = { L: k % 3, a: Math.floor(Math.random() * 7), b: Math.floor(Math.random() * 7), p: Math.random() }; grp.add(pm); pulses.push(pm); }
+  grp.rotation.y = -0.9;
+  grp.userData = { size: 3.2, label: 'Neural network: signals moving layer to layer. Illustration', sway: true, swayAmp: 0.5, swayBase: -0.9,
+    tick: function (t, dt) {
+      var q, u, A, B;
+      for (q = 0; q < pulses.length; q++) {
+        u = pulses[q].userData; u.p += dt * 0.7;
+        if (u.p > 1) { u.p = 0; u.L = (u.L + 1) % 3; u.a = Math.floor(Math.random() * nodes[u.L].length); u.b = Math.floor(Math.random() * nodes[u.L + 1].length); }
+        A = nodes[u.L][u.a % nodes[u.L].length].position; B = nodes[u.L + 1][u.b % nodes[u.L + 1].length].position;
+        pulses[q].position.lerpVectors(A, B, u.p);
+      }
+      for (q = 0; q < nodes.length; q++) { for (u = 0; u < nodes[q].length; u++) { nodes[q][u].material.emissiveIntensity = 0.6 + 0.6 * Math.sin(t * 3 + q + u); } }
+    } };
+  return grp;
+}
+function atomModel() {
+  var grp = new THREE.Group(), i, p, nuc = fibSphere(12, 0.22);
+  var pM = new THREE.MeshStandardMaterial({ color: 0xff5a4e, roughness: 0.3 }), nM = new THREE.MeshStandardMaterial({ color: 0xd9e6e3, roughness: 0.4 }), sg = new THREE.SphereGeometry(0.16, 16, 12);
+  for (i = 0; i < nuc.length; i++) { p = new THREE.Mesh(sg, i % 2 ? pM : nM); p.position.copy(nuc[i]); grp.add(p); }
+  var orbits = [], k, ring, e, tilt = [[0.3, 0], [1.25, 0.6], [-1.0, -0.7]];
+  var eM = new THREE.MeshBasicMaterial({ color: 0x7fd6c9 });
+  for (k = 0; k < 3; k++) {
+    var o = new THREE.Group(); o.rotation.set(tilt[k][0], tilt[k][1], 0);
+    var rp = [], a; for (a = 0; a <= 64; a++) { rp.push(Math.cos(a / 64 * Math.PI * 2) * 1.5, 0, Math.sin(a / 64 * Math.PI * 2) * 1.5); }
+    var rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3));
+    o.add(new THREE.Line(rg, new THREE.LineBasicMaterial({ color: 0x7fd6c9, transparent: true, opacity: 0.45 })));
+    e = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), eM); o.add(e); orbits.push({ e: e, s: 0.9 + k * 0.35, ph: k * 2 });
+    grp.add(o);
+  }
+  grp.userData = { size: 3.2, label: 'Atom: nucleus and electron orbits. Illustration, not to scale',
+    tick: function (t) { var q; for (q = 0; q < orbits.length; q++) { var a2 = t * orbits[q].s + orbits[q].ph; orbits[q].e.position.set(Math.cos(a2) * 1.5, 0, Math.sin(a2) * 1.5); } } };
+  return grp;
+}
+function earthModel() {
+  var grp = new THREE.Group(), i, la, lo, pts = [], R = 1;
+  grp.add(new THREE.Mesh(new THREE.SphereGeometry(R * 0.97, 40, 28), new THREE.MeshStandardMaterial({ color: 0x0f2d33, roughness: 0.8, emissive: 0x041214 })));
+  for (la = -80; la <= 80; la += 8) { for (lo = 0; lo < 360; lo += 8 / Math.max(0.25, Math.cos(la * Math.PI / 180))) {
+    var a = la * Math.PI / 180, b = lo * Math.PI / 180; pts.push(Math.cos(a) * Math.cos(b) * R, Math.sin(a) * R, Math.cos(a) * Math.sin(b) * R);
+  } }
+  var pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  grp.add(new THREE.Points(pg, new THREE.PointsMaterial({ color: 0x7fd6c9, size: 0.035 })));
+  var sats = [], k, tilts = [0.45, -0.8, 1.35], rad = [1.45, 1.75, 2.05];
+  for (k = 0; k < 3; k++) {
+    var o = new THREE.Group(); o.rotation.set(tilts[k], k * 0.9, 0);
+    var rp = [], q; for (q = 0; q <= 72; q++) { rp.push(Math.cos(q / 72 * Math.PI * 2) * rad[k], 0, Math.sin(q / 72 * Math.PI * 2) * rad[k]); }
+    var rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3));
+    o.add(new THREE.Line(rg, new THREE.LineBasicMaterial({ color: 0xff5a4e, transparent: true, opacity: 0.35 })));
+    var sat = new THREE.Group();
+    sat.add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.16), new THREE.MeshStandardMaterial({ color: 0xeaf3f1, metalness: 0.4, roughness: 0.3 })));
+    var panel = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.01, 0.1), new THREE.MeshStandardMaterial({ color: 0x2b5cff, emissive: 0x0a1844, roughness: 0.3 }));
+    sat.add(panel); o.add(sat); sats.push({ s: sat, r: rad[k], v: 0.5 / (k + 1) + 0.2, ph: k * 2.1 }); grp.add(o);
+  }
+  grp.rotation.x = 0.25;
+  grp.userData = { size: 3.6, label: 'Earth with satellites in orbit. Illustration, not to scale',
+    tick: function (t) { var z; for (z = 0; z < sats.length; z++) { var a2 = t * sats[z].v + sats[z].ph; sats[z].s.position.set(Math.cos(a2) * sats[z].r, 0, Math.sin(a2) * sats[z].r); sats[z].s.rotation.y = -a2; } } };
+  return grp;
+}
+function pillsModel() {
+  var grp = new THREE.Group(), i, c, pills = [];
+  var capG = new THREE.CapsuleGeometry(0.16, 0.42, 8, 20);
+  var cols = [[0xff5a4e, 0xf3f6f5], [0x7fd6c9, 0xf3f6f5], [0x2b5cff, 0xffd24a]];
+  for (i = 0; i < 16; i++) {
+    var cc = cols[i % 3], pg = new THREE.Group();
+    var halfA = new THREE.Mesh(capG, new THREE.MeshPhysicalMaterial({ color: cc[0], roughness: 0.25, clearcoat: 0.8 }));
+    pg.add(halfA);
+    var band = new THREE.Mesh(new THREE.CylinderGeometry(0.163, 0.163, 0.38, 20, 1, true), new THREE.MeshPhysicalMaterial({ color: cc[1], roughness: 0.25, clearcoat: 0.8, side: THREE.DoubleSide }));
+    band.position.y = -0.12; pg.add(band);
+    var ang = i / 16 * Math.PI * 2, rr = 0.6 + (i % 4) * 0.35;
+    pg.userData = { a: ang, r: rr, y: ((i * 7) % 9 - 4) * 0.22, s: 0.15 + (i % 5) * 0.05, rx: Math.random() * 6, rz: Math.random() * 6 };
+    grp.add(pg); pills.push(pg);
+  }
+  grp.userData = { size: 3.4, label: 'Medication capsules. Illustration', noSpin: true,
+    tick: function (t) { var q, u; for (q = 0; q < pills.length; q++) { u = pills[q].userData; var a2 = u.a + t * u.s; pills[q].position.set(Math.cos(a2) * u.r, u.y + Math.sin(t + q) * 0.05, Math.sin(a2) * u.r); pills[q].rotation.set(u.rx + t * 0.6, 0, u.rz + t * 0.4); } } };
+  return grp;
+}
 function stlModel(buf, name) {
   var geo = new THREE.STLLoader().parse(buf);
   geo.computeVertexNormals(); geo.center(); geo.computeBoundingSphere();
@@ -313,7 +475,7 @@ function placeModel() {
     fit = Math.min(S.sw * 0.45, G.L1 * 0.7, G.L2 * 0.7);
     cz = G.L2 * (S.pop / 100 * 1.1 - 0.35);
   } else {
-    fit = Math.min(S.sw, G.sh * 0.8, S.depth * 1.4) * 0.62;
+    fit = Math.min(S.sw, G.sh * 0.8, S.depth * 1.4) * 0.62 * (1 - Math.max(0, S.pop - 50) / 100 * 0.6);
     cz = -S.depth * 0.45 * (1 - S.pop / 100);
   }
   current.userData.base = fit / current.userData.size;
@@ -402,7 +564,7 @@ function reliefModel(src, depthSrc, label, aspect) {
 }
 
 /* Harvey's real 3D scan (BlueVishnu, NextMed Health 2025), slimmed for phones */
-var SCAN_BASE = 'https://cdn.jsdelivr.net/gh/Hacastro/drgpt-hologram@12eacc2c51b8d0bfdc56b79e966355fe7be9cd14/';
+var SCAN_BASE = 'https://cdn.jsdelivr.net/gh/Hacastro/drgpt-hologram@c51a7949f7070bb0824002a89fe6a02e6dc276f6/';
 var scanCache = {};
 function scanModel(file, label) {
   var grp = new THREE.Group();
@@ -443,6 +605,12 @@ function pickModel(m) {
   else if (m === 'harvey') { setModel(scanModel('harvey_scan_bust.glb', 'Harvey Castro, MD, MBA. Real 3D scan, NextMed Health 2025')); }
   else if (m === 'body') { setModel(scanModel('harvey_scan_full.glb', 'Harvey Castro, MD, MBA. Full body 3D scan')); }
   else if (m === 'portrait') { setModel(harveyModel()); }
+  else if (m === 'virus') { setModel(virusModel()); }
+  else if (m === 'cells') { setModel(cellsModel()); }
+  else if (m === 'neural') { setModel(neuralModel()); }
+  else if (m === 'atom') { setModel(atomModel()); }
+  else if (m === 'earth') { setModel(earthModel()); }
+  else if (m === 'pills') { setModel(pillsModel()); }
   else { setModel(heartModel()); }
 }
 function paintModels() { $('mSel').value = 'custom'; }
@@ -597,7 +765,7 @@ function onFace(res) {
 }
 
 /* ---------- render loop ---------- */
-var t0 = Date.now();
+var t0 = Date.now(), lastT = Date.now();
 function frame() {
   var now = Date.now(), t = (now - t0) / 1000, a;
   if (mode === 'touch' && now - lastInput > 3500) {
@@ -613,10 +781,13 @@ function frame() {
   rel.x += (goal.x - rel.x) * a; rel.y += (goal.y - rel.y) * a; rel.z += (goal.z - rel.z) * a;
   rel.z = Math.max(rel.z, 8);
 
+  dust.rotation.y = t * 0.01;
   if (holder.userData.bob) { holder.position.y = holder.userData.baseY + Math.sin(t * 1.3) * holder.userData.bob; }
   if (current) {
-    if (current.userData.sway) { current.rotation.y = S.spin ? Math.sin(t * 0.6) * (current.userData.swayAmp || 0.35) : 0; }
-    else if (S.spin) { current.rotation.y += 0.006; }
+    var calm = mode === 'camera' ? 0.3 : 1;
+    if (current.userData.sway) { current.rotation.y = (current.userData.swayBase || 0) + (S.spin ? Math.sin(t * 0.6) * (current.userData.swayAmp || 0.35) * calm : 0); }
+    else if (S.spin && !current.userData.noSpin) { current.rotation.y += 0.006 * calm; }
+    if (current.userData.tick) { current.userData.tick(RM ? t * 0.3 : t, Math.min(0.05, (now - lastT) / 1000) * (RM ? 0.3 : 1)); }
     current.rotation.x = turn;
     if (beating) {
       var ph = (t * 1.2) % 1; /* 72 beats per minute */
@@ -632,6 +803,7 @@ function frame() {
     if (offAxis(P, pe)) { renderer.render(scene, cam); }
     else { renderer.clear(); }
   }
+  lastT = now;
   requestAnimationFrame(frame);
 }
 
@@ -763,7 +935,7 @@ $('bTrack').addEventListener('click', function () {
 toggle('tPrev', 'preview');
 
 /* ---------- Sprint 3: stage loop, share, analytics preferences ---------- */
-var loopTimer = null, LOOP = ['heart', 'logo', 'harvey', 'dna'], loopI = 0;
+var loopTimer = null, LOOP = ['heart', 'harvey', 'virus', 'neural', 'earth', 'logo', 'cells', 'dna'], loopI = 0;
 function startLoop() {
   stopLoop();
   loopI = Math.max(0, LOOP.indexOf(S.model));
@@ -816,7 +988,11 @@ document.addEventListener('keydown', function (e) {
   else if (k === '2') { pickModel('logo'); }
   else if (k === '3') { pickModel('harvey'); }
   else if (k === '4') { pickModel('dna'); }
-  else if (k === '5') { pickModel('mol'); }
+  else if (k === '5') { pickModel('virus'); }
+  else if (k === '6') { pickModel('neural'); }
+  else if (k === '7') { pickModel('earth'); }
+  else if (k === '8') { pickModel('cells'); }
+  else if (k === '9') { pickModel('atom'); }
   else if (k === 'f' || k === 'F') { setLayout(S.layout === 'fold' ? 'flat' : 'fold'); }
   else if (k === 'h' || k === 'H') {
     if (document.body.classList.contains('bare')) { showUI(); } else { hideUI(false); }
