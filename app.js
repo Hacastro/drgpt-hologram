@@ -1,4 +1,4 @@
-/* DR GPT Hologram v3.2. ES5. (c) 2026 Harvey Castro, MD, MBA. All rights reserved. */
+/* DR GPT Hologram v3.3. ES5. (c) 2026 Harvey Castro, MD, MBA. All rights reserved. */
 (function () {
 'use strict';
 /* DR GPT Hologram v2. ES5 only. Original code for DR GPT Labs. */
@@ -13,10 +13,11 @@ function $(id) { return document.getElementById(id); }
 function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
 
 /* ---------- settings ---------- */
+var RM = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 var DEF = {
   sw: Math.round(window.innerWidth / (isTouch ? 60 : 40) * 10) / 10,
   depth: 0, pop: 45, smooth: 50, k: 100, flip: false, eye: 'both',
-  room: true, spin: true, model: 'heart', layout: 'flat', angle: 110, fold: 50
+  room: true, spin: !RM, model: 'heart', layout: 'flat', angle: 110, fold: 50, preview: true
 };
 DEF.depth = Math.min(40, Math.max(4, Math.round(DEF.sw * 1.2)));
 var S = {};
@@ -304,7 +305,7 @@ function placeModel() {
   /* flat: float in the middle of the screen, shadow stays on the floor; fold: stand in the crease */
   var hy = G.fold ? G.floorY + fit * 0.53 : G.sh * 0.03;
   holder.userData.baseY = hy;
-  holder.userData.bob = G.fold ? 0 : fit * 0.025;
+  holder.userData.bob = (G.fold || RM) ? 0 : fit * 0.025;
   holder.position.set(0, hy, cz);
   shadow.position.set(0, G.floorY + 0.02, cz);
   shadow.scale.set(fit * 1.1, fit * 0.8, 1);
@@ -395,17 +396,39 @@ function onPoint(e) {
 canvas.addEventListener('pointermove', onPoint);
 canvas.addEventListener('pointerdown', onPoint);
 canvas.addEventListener('touchmove', function (e) { onPoint(e); e.preventDefault(); }, { passive: false });
-var lastTap = 0;
+var lastTap = 0, toastTimer = null;
+function toast(msg, ms) {
+  var t = $('toast');
+  t.textContent = msg; t.className = 'show';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.className = ''; }, ms || 2600);
+}
+function showUI() { document.body.classList.remove('bare'); stopLoop(); }
 canvas.addEventListener('pointerup', function () {
   var now = Date.now();
-  if (now - lastTap < 320) { document.body.classList.remove('bare'); }
+  if (now - lastTap < 320 && document.body.classList.contains('bare')) { showUI(); }
   lastTap = now;
 });
 
 /* ---------- eye tracking ---------- */
 var video = document.createElement('video');
 video.setAttribute('playsinline', ''); video.muted = true;
-var fm = null, busy = false;
+var fm = null, busy = false, stream = null;
+var pv = $('cam'), pctx = pv.getContext('2d');
+function drawPreview(A, B) {
+  if (!S.preview || !video.videoWidth) { pv.className = ''; return; }
+  pv.className = 'on';
+  var w = pv.width, h = pv.height;
+  pctx.save();
+  pctx.translate(w, 0); pctx.scale(-1, 1); /* mirror, like a selfie */
+  pctx.drawImage(video, 0, 0, w, h);
+  pctx.restore();
+  var pts = S.eye === 'left' ? [B] : (S.eye === 'right' ? [A] : [A, B]), i;
+  pctx.fillStyle = '#ff5a4e';
+  for (i = 0; i < pts.length; i++) {
+    pctx.beginPath(); pctx.arc((1 - pts[i].x) * w, pts[i].y * h, 4, 0, Math.PI * 2); pctx.fill();
+  }
+}
 
 function say(t) { $('msg').textContent = t; }
 function status(kind, text, extra) {
@@ -426,13 +449,15 @@ function startCamera() {
     return;
   }
   say('Asking for the camera...');
+  $('iCam').disabled = true; $('iCam').textContent = 'Starting…';
   navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false })
-    .then(function (stream) {
+    .then(function (st) {
+      stream = st;
       video.srcObject = stream;
       video.play();
       say('Loading the eye tracker...');
       loadScript(FM + 'face_mesh.js', function (ok) {
-        if (!ok || !window.FaceMesh) { say('The eye tracker could not load. Check the connection and try again.'); return; }
+        if (!ok || !window.FaceMesh) { say('The eye tracker could not load. Check the connection and try again.'); $('iCam').disabled = false; $('iCam').textContent = 'Start eye tracking'; return; }
         fm = new window.FaceMesh({ locateFile: function (f) { return FM + f; } });
         fm.setOptions({ maxNumFaces: 1, refineLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
         fm.onResults(onFace);
@@ -440,12 +465,32 @@ function startCamera() {
         fx.reset(); fy.reset(); fz.reset();
         status('warn', 'Looking for your face');
         $('intro').className = 'gone';
-        $('bTrack').className = 'on';
-        $('bTrack').textContent = 'Tracking on';
+        trackBtn(true);
+        $('iCam').disabled = false; $('iCam').textContent = 'Start eye tracking';
         say('');
+        toast('Close one eye and lean slowly side to side');
         pump();
       });
-    }, function () { say('Camera permission was not given. You can still use touch.'); });
+    }, function () {
+      say('Camera permission was not given. You can still use touch, or allow the camera in your browser settings and try again.');
+      $('iCam').disabled = false; $('iCam').textContent = 'Start eye tracking';
+    });
+}
+function trackBtn(on) {
+  var b = $('bTrack');
+  b.className = on ? 'on' : 'primary';
+  b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  b.textContent = on ? 'Stop eyes' : 'Eyes';
+}
+function stopCamera() {
+  mode = 'touch';
+  if (stream) { var tr = stream.getTracks(), i; for (i = 0; i < tr.length; i++) { tr[i].stop(); } stream = null; }
+  video.srcObject = null;
+  pv.className = '';
+  trackBtn(false);
+  lastFace = 0; lastInput = 0;
+  status('', 'Touch', 'drag to look around');
+  toast('Eye tracking stopped. The camera is off.');
 }
 function pump() {
   if (mode !== 'camera') { return; }
@@ -473,6 +518,7 @@ function onFace(res) {
   goal.y = fy.f(-(px.y - 0.5) * vh * z / f, now, minCut, beta);
   goal.z = fz.f(z, now, minCut * 0.6, beta);
   status('ok', 'Eye tracking', Math.round(goal.z) + ' cm');
+  drawPreview(A, B);
 }
 
 /* ---------- render loop ---------- */
@@ -606,9 +652,12 @@ $('file').addEventListener('change', function () {
 });
 
 function openSet(on) {
+  var was = $('set').className === 'open';
   $('set').className = on ? 'open' : '';
   $('bSet').setAttribute('aria-expanded', on ? 'true' : 'false');
   pressed('bSet', on);
+  if (on && !was) { $('sClose').focus(); }
+  else if (!on && was) { $('bSet').focus(); }
 }
 $('bSet').addEventListener('click', function () { openSet($('set').className !== 'open'); });
 $('sClose').addEventListener('click', function () { openSet(false); });
@@ -616,14 +665,48 @@ $('bFull').addEventListener('click', function () {
   var el = document.documentElement, fn = el.requestFullscreen || el.webkitRequestFullscreen;
   if (fn) { try { var r = fn.call(el); if (r && r.then) { r.then(null, function () {}); } } catch (e) {} }
 });
-function hideUI() { document.body.classList.add('bare'); openSet(false); }
-$('bHide').addEventListener('click', hideUI);
+function hideUI(quiet) {
+  openSet(false);
+  document.body.classList.add('bare');
+  if (!quiet) { toast('Clean view. Double-tap anywhere to bring the controls back.', 3400); }
+}
+$('bHide').addEventListener('click', function () { hideUI(false); });
+$('sHide').addEventListener('click', function () { hideUI(false); });
+$('sFull').addEventListener('click', function () { $('bFull').click(); });
 $('bTrack').addEventListener('click', function () {
-  if (mode === 'camera') { return; }
+  if (mode === 'camera') { stopCamera(); return; }
   $('intro').className = ''; say('');
 });
+toggle('tPrev', 'preview');
+
+/* ---------- Sprint 3: stage loop, share, analytics preferences ---------- */
+var loopTimer = null, LOOP = ['heart', 'logo', 'harvey', 'dna'], loopI = 0;
+function startLoop() {
+  stopLoop();
+  loopI = Math.max(0, LOOP.indexOf(S.model));
+  hideUI(true);
+  toast('Stage loop on. A new model every 12 seconds. Double-tap to stop.', 3400);
+  loopTimer = setInterval(function () { loopI = (loopI + 1) % LOOP.length; pickModel(LOOP[loopI]); }, 12000);
+}
+function stopLoop() { if (loopTimer) { clearInterval(loopTimer); loopTimer = null; toast('Stage loop stopped'); } }
+$('sLoop').addEventListener('click', startLoop);
+$('sShare').addEventListener('click', function () {
+  var url = 'https://www.harveycastromd.com/tools/hologram';
+  var data = { title: 'DR GPT™ Hologram', text: 'A heart that floats above your screen. Free from DR GPT™ Labs.', url: url };
+  if (navigator.share) { navigator.share(data).then(null, function () {}); return; }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(function () { toast('Link copied'); }, function () { toast(url, 6000); });
+  } else { toast(url, 6000); }
+});
+$('sPrivacy').addEventListener('click', function () {
+  var bs = document.querySelectorAll('button'), i;
+  for (i = 0; i < bs.length; i++) {
+    if (/Analytics preferences/.test(bs[i].textContent) && bs[i].id !== 'sPrivacy') { openSet(false); bs[i].click(); return; }
+  }
+  toast('Analytics preferences are not available on this page');
+});
 $('iCam').addEventListener('click', startCamera);
-$('iTouch').addEventListener('click', function () { $('intro').className = 'gone'; lastInput = 0; status('', 'Touch', 'drag to look around'); });
+$('iTouch').addEventListener('click', function () { $('intro').className = 'gone'; lastInput = 0; status('', 'Touch', 'drag to look around'); toast('Drag across the screen to look around'); });
 
 /* bank card calibrator */
 function drawCard() {
@@ -653,9 +736,14 @@ document.addEventListener('keydown', function (e) {
   else if (k === '5') { pickModel('mol'); }
   else if (k === 'f' || k === 'F') { setLayout(S.layout === 'fold' ? 'flat' : 'fold'); }
   else if (k === 'h' || k === 'H') {
-    if (document.body.classList.contains('bare')) { document.body.classList.remove('bare'); } else { hideUI(); }
+    if (document.body.classList.contains('bare')) { showUI(); } else { hideUI(false); }
   }
-  else if (k === 'Escape') { openSet(false); $('cal').className = ''; document.body.classList.remove('bare'); }
+  else if (k === 's' || k === 'S') { if (loopTimer) { showUI(); } else { startLoop(); } }
+  else if (k === 'Escape') {
+    if ($('cal').className === 'open') { $('cal').className = ''; $('bCard').focus(); }
+    else if ($('set').className === 'open') { openSet(false); }
+    else { showUI(); }
+  }
 });
 
 window.addEventListener('resize', relayout);
