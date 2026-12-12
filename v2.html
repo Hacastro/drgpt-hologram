@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DR GPT Hologram</title>
+<meta name="claude:search" content="A head-tracked 3D hologram viewer for phones, foldables and laptops. A stylized beating heart, a DNA helix, a molecule or your own STL model stands in a box behind the glass, or in the crease of a folded phone, and the view shifts as your eye moves. Uses front-camera eye tracking when hosted on HTTPS, or a finger drag. Includes a credit-card screen calibrator. Similar to Johnny Lee's head-tracking demo and iPhone Duo hologram apps.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1a1d;--deep:#06110f;--ink:#eaf3f1;--dim:#a3bab6;--acc:#ff5a4e;--teal:#7fd6c9;--panel:rgba(9,22,25,.9);--line:rgba(234,243,241,.16)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:none}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:rgba(234,243,241,.06);cursor:pointer}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button[aria-pressed=true],button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:12px;background:rgba(255,90,78,.16);color:#ffb1aa}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#stage{position:fixed;inset:0;display:block;width:100%;height:100%}
+#fold{position:fixed;left:0;right:0;height:0;border-top:1px dashed rgba(127,214,201,.35);pointer-events:none;display:none}
+#hud{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));display:flex;gap:8px;flex-wrap:wrap;align-items:center;pointer-events:none;max-width:calc(100% - 24px)}
+#hud .pill{font-size:13px;background:var(--panel);padding:6px 12px;border-radius:16px;color:var(--dim)}
+#hud .pill b{color:var(--ink);font-weight:600}
+#dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#6f8582;margin-right:6px;vertical-align:1px}
+#dot.ok{background:#4fd39a}#dot.warn{background:#ffb44a}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:10px max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));display:flex;flex-wrap:wrap;gap:8px;justify-content:center;background:linear-gradient(transparent,rgba(5,12,14,.88) 40%)}
+#bar .sep{width:1px;background:var(--line);margin:4px 2px}
+@media (max-width:600px){#bar{gap:6px}#bar button{padding:0 12px;font-size:15px}#bFull,#bar .sep{display:none}#hModel{display:none}}
+body.bare #bar,body.bare #hud,body.bare #set,body.bare #fold{display:none!important}
+</style>
+<canvas id="stage" aria-label="3D hologram view"></canvas>
+<div id="fold"></div>
+<div id="hud" aria-live="polite">
+  <span class="pill"><span id="dot"></span><b id="hMode">Touch</b> <span id="hEye"></span></span>
+  <span class="pill" id="hModel">Stylized heart, 72 bpm. Illustration</span>
+</div>
+<div id="bar" role="toolbar" aria-label="Controls">
+  <button id="mHeart" data-m="heart" aria-pressed="true">Heart</button>
+  <button id="mDna" data-m="dna" aria-pressed="false">DNA</button>
+  <button id="mMol" data-m="mol" aria-pressed="false">Molecule</button>
+  <button id="bLoad">Load STL</button>
+  <input id="file" type="file" accept=".stl" hidden>
+  <span class="sep"></span>
+  <button id="bLayout" aria-pressed="false">Fold mode</button>
+  <button id="bTrack" class="primary">Eye tracking</button>
+  <button id="bSet" aria-expanded="false" aria-controls="set">Settings</button>
+  <button id="bFull">Full screen</button>
+  <button id="bHide" title="Double-tap the scene to bring the controls back">Hide</button>
+</div>
+
+<style>
+#intro{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:rgba(4,10,11,.74);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);overflow:auto}
+#intro.gone{display:none}
+#card{max-width:600px;width:100%;background:var(--bg);border:1px solid var(--line);border-radius:24px;padding:24px;margin:auto}
+#card h1{font-size:clamp(30px,6vw,46px);line-height:1.05;margin:10px 0;font-weight:800}
+#card p{margin:0;color:var(--dim)}
+.pose{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:18px 0 6px}
+.pose button{height:auto;padding:12px;border-radius:18px;text-align:left;display:block}
+.pose svg{display:block;width:100%;height:auto;margin-bottom:6px}
+.pose b{display:block;font-size:16px}
+.pose span{display:block;font-size:13px;color:var(--dim)}
+.pose button[aria-pressed=true]{background:rgba(255,90,78,.12);color:var(--ink);border-color:var(--acc)}
+#card ol{padding-left:20px;margin:12px 0;color:var(--dim)}
+#card ol li{margin:4px 0}
+#card .go{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 6px}
+#card .go button{flex:1 1 200px}
+#msg{min-height:22px;color:#ffb1aa;font-size:14px;margin:6px 0}
+#card small{display:block;color:var(--dim);font-size:13px;margin-top:8px}
+#card a{color:var(--ink)}
+</style>
+<div id="intro">
+  <div id="card">
+    <span class="tag">Demo</span>
+    <h1>A heart that floats above your screen</h1>
+    <p>Your phone watches where your eye is and redraws the scene from that exact spot, so the model looks like it stands in real space behind the glass.</p>
+    <div class="pose" role="group" aria-label="How is your screen set up?">
+      <button id="pFlat" aria-pressed="true">
+        <svg viewBox="0 0 160 90" aria-hidden="true"><rect x="48" y="8" width="64" height="72" rx="8" fill="none" stroke="#7fd6c9" stroke-width="3"/><circle cx="80" cy="15" r="2.5" fill="#7fd6c9"/><path d="M80 58c-10-8-16-13-16-19a7 7 0 0 1 16-3 7 7 0 0 1 16 3c0 6-6 11-16 19z" fill="#ff5a4e"/><line x1="20" y1="84" x2="140" y2="84" stroke="#3b5552" stroke-width="2"/></svg>
+        <b>Flat screen</b><span>Phone standing up, tablet or laptop</span>
+      </button>
+      <button id="pFold" aria-pressed="false">
+        <svg viewBox="0 0 160 90" aria-hidden="true"><path d="M44 80 L60 12" stroke="#7fd6c9" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M44 80 L130 80" stroke="#7fd6c9" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="58" cy="19" r="2.5" fill="#7fd6c9"/><path d="M92 74c-9-7-14-11-14-16a6 6 0 0 1 14-3 6 6 0 0 1 14 3c0 5-5 9-14 16z" fill="#ff5a4e"/><ellipse cx="92" cy="79" rx="16" ry="2.5" fill="#ff5a4e" opacity=".35"/></svg>
+        <b>Folded like a laptop</b><span>Foldable phone, fold running left to right</span>
+      </button>
+    </div>
+    <ol>
+      <li>Allow the camera, sit centered, about an arm's length away.</li>
+      <li>Close one eye and lean slowly side to side.</li>
+      <li>For accuracy, open Settings and match a bank card to the outline.</li>
+    </ol>
+    <div class="go">
+      <button id="iCam" class="primary">Start eye tracking</button>
+      <button id="iTouch">Use touch instead</button>
+    </div>
+    <div id="msg" role="status"></div>
+    <small>Demonstration only. Not a medical device. Camera frames are processed on this device and are never uploaded.</small>
+    <small>DR GPT™ Labs · <a href="https://www.harveycastromd.com">https://www.harveycastromd.com</a> · /HarveyCastroMD</small>
+  </div>
+</div>
+
+<style>
+#set{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));bottom:84px;width:min(360px,calc(100% - 24px));overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px 16px 20px;display:none;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#set.open{display:block}
+#set h2{margin:0;font-size:20px}
+#set h3{margin:18px 0 0;font-size:14px;color:var(--teal);font-weight:600}
+#set label{display:block;font-size:14px;margin-top:10px;color:var(--dim)}
+#set label span{float:right;color:var(--ink)}
+#set input[type=range]{width:100%;accent-color:var(--acc);height:28px;margin:0}
+#set .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#set .row button{flex:1 1 120px}
+#set .note{font-size:13px;color:var(--dim);margin:6px 0 0}
+#set .head{display:flex;justify-content:space-between;align-items:center}
+</style>
+<div id="set" role="dialog" aria-label="Settings">
+  <div class="head"><h2>Settings</h2><button id="sClose" aria-label="Close settings">Close</button></div>
+
+  <h3>Layout</h3>
+  <div class="row" role="group" aria-label="Layout">
+    <button id="lFlat" aria-pressed="true">Flat screen</button>
+    <button id="lFold" aria-pressed="false">Folded</button>
+  </div>
+  <div id="foldOpts">
+    <label for="sA">Fold opening <span id="vA"></span></label>
+    <input id="sA" type="range" min="95" max="170" step="1">
+    <label for="sF">Fold line, from top <span id="vF"></span></label>
+    <input id="sF" type="range" min="30" max="70" step="1">
+    <p class="note">90° is an upright L. Match the angle you see from the side.</p>
+  </div>
+
+  <h3>Calibrate</h3>
+  <label for="sW">Screen width <span id="vW"></span></label>
+  <input id="sW" type="range" min="4" max="60" step="0.1">
+  <div class="row"><button id="bCard">Match a bank card</button></div>
+  <label for="sK">Distance scale <span id="vK"></span></label>
+  <input id="sK" type="range" min="50" max="200" step="5">
+  <label for="sS">Smoothing <span id="vS"></span></label>
+  <input id="sS" type="range" min="0" max="90" step="5">
+  <div class="row">
+    <button id="tFlip" aria-pressed="false">Flip left/right</button>
+    <button id="tEye">Eye: both</button>
+  </div>
+
+  <h3>Scene</h3>
+  <label for="sD">Depth behind the glass <span id="vD"></span></label>
+  <input id="sD" type="range" min="2" max="40" step="0.5">
+  <label for="sP">Bring forward <span id="vP"></span></label>
+  <input id="sP" type="range" min="0" max="100" step="5">
+  <div class="row">
+    <button id="tRoom" aria-pressed="true">Room grid</button>
+    <button id="tSpin" aria-pressed="true">Auto spin</button>
+  </div>
+  <div class="row">
+    <button id="tTurn">Turn model 90°</button>
+    <button id="tReset">Reset all</button>
+  </div>
+  <p class="note">Keys: 1 2 3 models, F fold, H hide, Esc close.</p>
+</div>
+
+<style>
+#cal{position:fixed;inset:0;display:none;place-items:center;background:rgba(4,10,11,.9);padding:16px}
+#cal.open{display:grid}
+#calBox{text-align:center;max-width:100%}
+#cardShape{margin:16px auto;border:3px solid var(--acc);border-radius:3.2%/5%;background:rgba(255,90,78,.08)}
+#cal p{color:var(--dim);margin:0 auto;max-width:440px}
+#cal .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+#cal input{width:min(420px,90vw);accent-color:var(--acc)}
+</style>
+<div id="cal" role="dialog" aria-label="Screen calibration">
+  <div id="calBox">
+    <h2 style="margin:0 0 6px">Match a bank card</h2>
+    <p>Hold any bank card or ID card flat on the screen. Drag the slider until the outline is exactly the card's size.</p>
+    <div id="cardShape"></div>
+    <input id="calW" type="range" min="4" max="60" step="0.05" aria-label="Screen width in centimeters">
+    <p id="calV" style="margin-top:6px"></p>
+    <div class="row"><button id="calDone" class="primary">Done</button></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/STLLoader.js"></script>
+<script>
+(function () {
+'use strict';
+/* DR GPT Hologram v2. ES5 only. Original code for DR GPT Labs. */
+var FM = 'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619/';
+var IPD = 6.3;          /* average adult interpupillary distance, cm */
+var CAM_FOV = 60;       /* assumed horizontal field of view of the front camera, degrees */
+var CARD_W = 8.56;      /* ISO ID-1 card width, cm */
+var KEY = 'drgpt-holo-v2';
+var isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+
+function $(id) { return document.getElementById(id); }
+function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+/* ---------- settings ---------- */
+var DEF = {
+  sw: Math.round(window.innerWidth / (isTouch ? 60 : 40) * 10) / 10,
+  depth: 0, pop: 45, smooth: 50, k: 100, flip: false, eye: 'both',
+  room: true, spin: true, model: 'heart', layout: 'flat', angle: 110, fold: 50
+};
+DEF.depth = Math.min(40, Math.max(4, Math.round(DEF.sw * 1.2)));
+var S = {};
+(function load() {
+  var saved = null, old = null, k;
+  try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+  try { old = JSON.parse(localStorage.getItem('drgpt-holo-v1') || 'null'); } catch (e2) {}
+  for (k in DEF) {
+    if (DEF.hasOwnProperty(k)) {
+      if (saved && saved.hasOwnProperty(k)) { S[k] = saved[k]; }
+      else if (old && old.hasOwnProperty(k)) { S[k] = old[k]; }
+      else { S[k] = DEF[k]; }
+    }
+  }
+  S.depth = clamp(S.depth, 2, 40); S.sw = clamp(S.sw, 4, 60); S.pop = clamp(S.pop, 0, 100);
+})();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+/* ---------- one euro filter (low jitter, low lag) ---------- */
+function OneEuro() { this.x = null; this.dx = 0; this.t = 0; }
+OneEuro.prototype.alpha = function (cut, dt) { var tau = 1 / (2 * Math.PI * cut); return 1 / (1 + tau / dt); };
+OneEuro.prototype.reset = function () { this.x = null; this.dx = 0; };
+OneEuro.prototype.f = function (v, t, minCut, beta) {
+  if (this.x === null) { this.x = v; this.t = t; return v; }
+  var dt = Math.max((t - this.t) / 1000, 0.001);
+  this.t = t;
+  var dv = (v - this.x) / dt;
+  this.dx += this.alpha(1, dt) * (dv - this.dx);
+  var cut = minCut + beta * Math.abs(this.dx);
+  this.x += this.alpha(cut, dt) * (v - this.x);
+  return this.x;
+};
+var fx = new OneEuro(), fy = new OneEuro(), fz = new OneEuro();
+
+/* ---------- state ---------- */
+var mode = 'touch';             /* touch | camera */
+var rel = { x: 0, y: 0, z: 40 };    /* eye in device-camera frame, cm */
+var goal = { x: 0, y: 0, z: 40 };
+var lastInput = 0, lastFace = 0;
+var G = null;                   /* geometry of the current layout */
+
+/* ---------- three.js ---------- */
+var canvas = $('stage');
+var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setClearColor(0x0b1a1d, 1);
+renderer.setScissorTest(true);
+var scene = new THREE.Scene();
+var cam = new THREE.PerspectiveCamera(50, 1, 0.5, 2000);
+cam.matrixAutoUpdate = true;
+scene.add(new THREE.HemisphereLight(0xdff6f2, 0x1a2a2c, 0.75));
+var keyL = new THREE.DirectionalLight(0xffffff, 0.9);
+keyL.position.set(10, 30, 30);
+scene.add(keyL);
+var rim = new THREE.PointLight(0xff8a7a, 0.6, 0);
+rim.position.set(-20, 5, -25);
+scene.add(rim);
+
+var room = new THREE.Group(), holder = new THREE.Group(), shadow = null;
+scene.add(room); scene.add(holder);
+var current = null, beating = false, turn = 0;
+
+function v3(x, y, z) { return new THREE.Vector3(x, y, z); }
+
+/* Shadow: soft radial blob that grounds the model on the floor. */
+(function () {
+  var c = document.createElement('canvas');
+  c.width = c.height = 128;
+  var g = c.getContext('2d');
+  var gr = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+  gr.addColorStop(0, 'rgba(0,0,0,0.55)');
+  gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 128, 128);
+  var tex = new THREE.CanvasTexture(c);
+  shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2;
+  scene.add(shadow);
+})();
+
+/* ---------- layout geometry ---------- */
+function computeLayout() {
+  var w = window.innerWidth, h = window.innerHeight, hw = S.sw / 2;
+  var X = v3(1, 0, 0);
+  if (S.layout === 'fold') {
+    var f = S.fold / 100;
+    var L1 = S.sw * h * f / w, L2 = S.sw * h * (1 - f) / w;
+    var b = (S.angle - 90) * Math.PI / 180;
+    var U = v3(0, Math.cos(b), -Math.sin(b));
+    var N = v3(0, Math.sin(b), Math.cos(b));
+    G = {
+      fold: true, L1: L1, L2: L2, floorY: 0, X: X, U: U, N: N,
+      camPos: U.clone().multiplyScalar(L1 + 0.6),
+      panels: [
+        { pa: v3(-hw, 0, 0), pb: v3(hw, 0, 0), pc: v3(-hw, 0, 0).add(U.clone().multiplyScalar(L1)), vp: [0, h * (1 - f), w, h * f] },
+        { pa: v3(-hw, 0, L2), pb: v3(hw, 0, L2), pc: v3(-hw, 0, 0), vp: [0, 0, w, h * (1 - f)] }
+      ]
+    };
+    G.base = { x: 0, y: -L1 * 0.15, z: Math.max(30, S.sw * 1.6) };
+    var fl = $('fold');
+    fl.style.display = 'block';
+    fl.style.top = (h * f) + 'px';
+  } else {
+    var sh = S.sw * h / w, hh = sh / 2;
+    G = {
+      fold: false, sh: sh, floorY: -hh, X: X, U: v3(0, 1, 0), N: v3(0, 0, 1),
+      camPos: v3(0, hh + 0.6, 0),
+      panels: [{ pa: v3(-hw, -hh, 0), pb: v3(hw, -hh, 0), pc: v3(-hw, hh, 0), vp: [0, 0, w, h] }]
+    };
+    G.base = { x: 0, y: -(hh + 0.6), z: Math.max(30, S.sw * 2.2) };
+    $('fold').style.display = 'none';
+  }
+}
+
+/* Generalized off-axis projection (screen corners pa, pb, pc; eye pe). */
+var _vr = v3(0, 0, 0), _vu = v3(0, 0, 0), _vn = v3(0, 0, 0), _va = v3(0, 0, 0), _vb = v3(0, 0, 0), _vc = v3(0, 0, 0), _m = new THREE.Matrix4();
+function offAxis(p, pe) {
+  var n = 0.5, far = 2000;
+  _vr.subVectors(p.pb, p.pa).normalize();
+  _vu.subVectors(p.pc, p.pa).normalize();
+  _vn.crossVectors(_vr, _vu).normalize();
+  _va.subVectors(p.pa, pe); _vb.subVectors(p.pb, pe); _vc.subVectors(p.pc, pe);
+  var d = -_va.dot(_vn);
+  if (d < 1) { return false; }
+  var l = _vr.dot(_va) * n / d, r = _vr.dot(_vb) * n / d;
+  var b = _vu.dot(_va) * n / d, t = _vu.dot(_vc) * n / d;
+  cam.position.copy(pe);
+  _m.makeBasis(_vr, _vu, _vn);
+  cam.quaternion.setFromRotationMatrix(_m);
+  cam.updateMatrixWorld(true);
+  cam.projectionMatrix.makePerspective(l, r, t, b, n, far);
+  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  return true;
+}
+
+/* ---------- room ---------- */
+function clearGroup(g) {
+  while (g.children.length) { var c = g.children.pop(); if (c.geometry) { c.geometry.dispose(); } }
+}
+function lines(pts, op, color) {
+  var g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  return new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: color || 0x7fd6c9, transparent: true, opacity: op }));
+}
+function buildRoom() {
+  clearGroup(room);
+  var hw = S.sw / 2, d = S.depth, pts = [], i, n = 8, x, y, z, t;
+  if (G.fold) {
+    var zf = G.L2, H = G.L1 * 1.25;
+    /* floor from the near edge of the lower screen back to the far wall */
+    for (i = 0; i <= n; i++) { x = -hw + S.sw * i / n; pts.push(x, 0, zf, x, 0, -d); }
+    for (z = zf; z > -d - 0.001; z -= Math.max(0.5, (zf + d) / 12)) { pts.push(-hw, 0, z, hw, 0, z); }
+    /* back wall and side posts */
+    for (i = 0; i <= n; i++) { x = -hw + S.sw * i / n; pts.push(x, 0, -d, x, H, -d); y = H * i / n; pts.push(-hw, y, -d, hw, y, -d); }
+    room.add(lines(pts, 0.22));
+  } else {
+    var hh = G.sh / 2;
+    for (i = 0; i <= n; i++) {
+      t = -d * i / n;
+      pts.push(-hw, -hh, t, hw, -hh, t, hw, -hh, t, hw, hh, t, hw, hh, t, -hw, hh, t, -hw, hh, t, -hw, -hh, t);
+    }
+    for (i = 0; i <= n; i++) {
+      x = -hw + S.sw * i / n; y = -hh + G.sh * i / n;
+      pts.push(x, -hh, 0, x, -hh, -d, x, hh, 0, x, hh, -d);
+      pts.push(-hw, y, 0, -hw, y, -d, hw, y, 0, hw, y, -d);
+      pts.push(x, -hh, -d, x, hh, -d, -hw, y, -d, hw, y, -d);
+    }
+    room.add(lines(pts, 0.22));
+  }
+  room.visible = S.room;
+}
+
+/* dotted stage disc under the model */
+var stage = null;
+function buildStage(cx, cz, R) {
+  if (stage) { scene.remove(stage); stage.geometry.dispose(); }
+  var dp = [], r, a;
+  for (r = R / 5; r <= R + 0.001; r += R / 5) {
+    for (a = 0; a < Math.PI * 2; a += (Math.PI * 2) / Math.max(14, Math.round(r * 8))) {
+      dp.push(cx + Math.cos(a) * r, G.floorY + 0.03, cz + Math.sin(a) * r);
+    }
+  }
+  var g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3));
+  stage = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xff5a4e, size: Math.max(0.06, S.sw / 140), transparent: true, opacity: 0.85 }));
+  scene.add(stage);
+}
+
+/* ---------- models ---------- */
+function heartModel() {
+  var s = new THREE.Shape();
+  s.moveTo(0, -1.2);
+  s.bezierCurveTo(-0.3, -0.85, -1.35, -0.3, -1.35, 0.45);
+  s.bezierCurveTo(-1.35, 1.05, -0.9, 1.35, -0.55, 1.35);
+  s.bezierCurveTo(-0.2, 1.35, 0, 1.1, 0, 0.85);
+  s.bezierCurveTo(0, 1.1, 0.2, 1.35, 0.55, 1.35);
+  s.bezierCurveTo(0.9, 1.35, 1.35, 1.05, 1.35, 0.45);
+  s.bezierCurveTo(1.35, -0.3, 0.3, -0.85, 0, -1.2);
+  var g = new THREE.ExtrudeGeometry(s, { depth: 0.6, bevelEnabled: true, bevelThickness: 0.4, bevelSize: 0.32, bevelSegments: 12, curveSegments: 48 });
+  g.center();
+  var mesh = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ color: 0xd8312a, roughness: 0.28, metalness: 0.05, clearcoat: 0.6, clearcoatRoughness: 0.25, emissive: 0x3a0603 }));
+  var grp = new THREE.Group(); grp.add(mesh);
+  grp.userData = { size: 3.0, beat: true, label: 'Stylized heart, 72 bpm. Illustration' };
+  return grp;
+}
+function dnaModel() {
+  var grp = new THREE.Group();
+  var sph = new THREE.SphereGeometry(0.12, 16, 12), cyl = new THREE.CylinderGeometry(0.035, 0.035, 1, 8);
+  var mA = new THREE.MeshStandardMaterial({ color: 0x7fd6c9, roughness: 0.4 });
+  var mB = new THREE.MeshStandardMaterial({ color: 0xff5a4e, roughness: 0.4 });
+  var mR = new THREE.MeshStandardMaterial({ color: 0xeaf3f1, roughness: 0.6 });
+  var i, n = 26, y, a, p1, p2, s1, s2, rung;
+  for (i = 0; i < n; i++) {
+    y = (i - n / 2) * 0.13; a = i * 0.45;
+    p1 = v3(Math.cos(a) * 0.55, y, Math.sin(a) * 0.55);
+    p2 = v3(-Math.cos(a) * 0.55, y, -Math.sin(a) * 0.55);
+    s1 = new THREE.Mesh(sph, mA); s1.position.copy(p1); grp.add(s1);
+    s2 = new THREE.Mesh(sph, mB); s2.position.copy(p2); grp.add(s2);
+    rung = new THREE.Mesh(cyl, mR);
+    rung.scale.set(1, p1.distanceTo(p2), 1);
+    rung.position.copy(p1.clone().add(p2).multiplyScalar(0.5));
+    rung.quaternion.setFromUnitVectors(v3(0, 1, 0), p2.clone().sub(p1).normalize());
+    grp.add(rung);
+  }
+  grp.userData = { size: 3.4, label: 'DNA double helix. Illustration, not to scale' };
+  return grp;
+}
+function molModel() {
+  var grp = new THREE.Group(), atoms = [], i, a, r = 0.9;
+  for (i = 0; i < 6; i++) { a = i * Math.PI / 3; atoms.push([Math.cos(a) * r, Math.sin(a) * r, 0, 'C']); }
+  for (i = 0; i < 6; i++) {
+    a = i * Math.PI / 3;
+    atoms.push([Math.cos(a) * r * 1.75, Math.sin(a) * r * 1.75, (i % 2 ? 0.25 : -0.25), i === 0 ? 'O' : (i === 3 ? 'N' : 'H')]);
+  }
+  var col = { C: 0x3a4a4c, O: 0xff5a4e, N: 0x5b8cff, H: 0xeaf3f1 }, rad = { C: 0.28, O: 0.3, N: 0.3, H: 0.18 };
+  var bondM = new THREE.MeshStandardMaterial({ color: 0xbfd3cf, roughness: 0.5 }), cyl = new THREE.CylinderGeometry(0.07, 0.07, 1, 10);
+  function bond(p, q) {
+    var a1 = v3(p[0], p[1], p[2]), a2 = v3(q[0], q[1], q[2]), bm = new THREE.Mesh(cyl, bondM);
+    bm.scale.set(1, a1.distanceTo(a2), 1);
+    bm.position.copy(a1.clone().add(a2).multiplyScalar(0.5));
+    bm.quaternion.setFromUnitVectors(v3(0, 1, 0), a2.clone().sub(a1).normalize());
+    grp.add(bm);
+  }
+  for (i = 0; i < 6; i++) { bond(atoms[i], atoms[(i + 1) % 6]); bond(atoms[i], atoms[i + 6]); }
+  for (i = 0; i < atoms.length; i++) {
+    var t = atoms[i][3];
+    var m = new THREE.Mesh(new THREE.SphereGeometry(rad[t], 24, 16), new THREE.MeshStandardMaterial({ color: col[t], roughness: 0.3, metalness: 0.05 }));
+    m.position.set(atoms[i][0], atoms[i][1], atoms[i][2]);
+    grp.add(m);
+  }
+  grp.userData = { size: 3.6, label: 'Ring molecule, ball and stick. Illustration' };
+  return grp;
+}
+function stlModel(buf, name) {
+  var geo = new THREE.STLLoader().parse(buf);
+  geo.computeVertexNormals(); geo.center(); geo.computeBoundingSphere();
+  var mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xe8b7a8, roughness: 0.45, metalness: 0.05 }));
+  mesh.rotation.x = -Math.PI / 2;
+  var grp = new THREE.Group(); grp.add(mesh);
+  grp.userData = { size: geo.boundingSphere.radius * 2, label: 'Your model: ' + name };
+  return grp;
+}
+
+function setModel(obj) {
+  if (current) { holder.remove(current); }
+  current = obj; turn = 0;
+  beating = !!obj.userData.beat;
+  holder.add(obj);
+  $('hModel').textContent = obj.userData.label;
+  placeModel();
+}
+function placeModel() {
+  if (!current || !G) { return; }
+  var fit, cz;
+  if (G.fold) {
+    /* pop 0: behind the fold, about 45: in the crease, 100: out on the lower screen */
+    fit = Math.min(S.sw * 0.45, G.L1 * 0.7, G.L2 * 0.7);
+    cz = G.L2 * (S.pop / 100 * 1.1 - 0.35);
+  } else {
+    fit = Math.min(S.sw, G.sh, S.depth * 1.4) * 0.48;
+    cz = -S.depth * 0.45 * (1 - S.pop / 100);
+  }
+  current.userData.base = fit / current.userData.size;
+  current.scale.setScalar(current.userData.base);
+  holder.position.set(0, G.floorY + fit * 0.53, cz);
+  shadow.position.set(0, G.floorY + 0.02, cz);
+  shadow.scale.set(fit * 1.1, fit * 0.8, 1);
+  buildStage(0, cz, fit * 0.6);
+}
+
+var LABELS = { heart: 'mHeart', dna: 'mDna', mol: 'mMol' };
+function paintModels(m) {
+  var k;
+  for (k in LABELS) { if (LABELS.hasOwnProperty(k)) { $(LABELS[k]).setAttribute('aria-pressed', k === m ? 'true' : 'false'); } }
+}
+function pickModel(m) {
+  S.model = m; save(); paintModels(m);
+  if (m === 'dna') { setModel(dnaModel()); }
+  else if (m === 'mol') { setModel(molModel()); }
+  else { setModel(heartModel()); }
+}
+
+/* ---------- eye: camera frame to world ---------- */
+var _eye = v3(0, 0, 0);
+function eyeWorld() {
+  _eye.copy(G.camPos)
+    .add(G.X.clone().multiplyScalar(rel.x))
+    .add(G.U.clone().multiplyScalar(rel.y))
+    .add(G.N.clone().multiplyScalar(rel.z));
+  return _eye;
+}
+
+/* ---------- touch / mouse ---------- */
+function onPoint(e) {
+  if (mode === 'camera') { return; }
+  var p = e.touches ? e.touches[0] : e;
+  if (!p) { return; }
+  var nx = p.clientX / window.innerWidth - 0.5, ny = p.clientY / window.innerHeight - 0.5;
+  goal.x = G.base.x + nx * S.sw * 1.8;
+  goal.y = G.base.y - ny * S.sw * 1.2;
+  goal.z = G.base.z;
+  lastInput = Date.now();
+}
+canvas.addEventListener('pointermove', onPoint);
+canvas.addEventListener('pointerdown', onPoint);
+canvas.addEventListener('touchmove', function (e) { onPoint(e); e.preventDefault(); }, { passive: false });
+var lastTap = 0;
+canvas.addEventListener('pointerup', function () {
+  var now = Date.now();
+  if (now - lastTap < 320) { document.body.classList.remove('bare'); }
+  lastTap = now;
+});
+
+/* ---------- eye tracking ---------- */
+var video = document.createElement('video');
+video.setAttribute('playsinline', ''); video.muted = true;
+var fm = null, busy = false;
+
+function say(t) { $('msg').textContent = t; }
+function status(kind, text, extra) {
+  $('dot').className = kind;
+  $('hMode').textContent = text;
+  $('hEye').textContent = extra || '';
+}
+function loadScript(src, cb) {
+  var s = document.createElement('script');
+  s.src = src; s.crossOrigin = 'anonymous';
+  s.onload = function () { cb(true); };
+  s.onerror = function () { cb(false); };
+  document.head.appendChild(s);
+}
+function startCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.isSecureContext) {
+    say('The camera is not available on this page. Open https://hacastro.github.io/drgpt-hologram/ in Safari, or use touch.');
+    return;
+  }
+  say('Asking for the camera...');
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false })
+    .then(function (stream) {
+      video.srcObject = stream;
+      video.play();
+      say('Loading the eye tracker...');
+      loadScript(FM + 'face_mesh.js', function (ok) {
+        if (!ok || !window.FaceMesh) { say('The eye tracker could not load. Check the connection and try again.'); return; }
+        fm = new window.FaceMesh({ locateFile: function (f) { return FM + f; } });
+        fm.setOptions({ maxNumFaces: 1, refineLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+        fm.onResults(onFace);
+        mode = 'camera';
+        fx.reset(); fy.reset(); fz.reset();
+        status('warn', 'Looking for your face');
+        $('intro').className = 'gone';
+        $('bTrack').className = 'on';
+        $('bTrack').textContent = 'Tracking on';
+        say('');
+        pump();
+      });
+    }, function () { say('Camera permission was not given. You can still use touch.'); });
+}
+function pump() {
+  if (mode !== 'camera') { return; }
+  if (video.readyState >= 2 && !busy) {
+    busy = true;
+    fm.send({ image: video }).then(function () { busy = false; }, function () { busy = false; });
+  }
+  requestAnimationFrame(pump);
+}
+function onFace(res) {
+  var lm = res.multiFaceLandmarks && res.multiFaceLandmarks[0];
+  if (!lm || !lm[473]) { return; }
+  var now = Date.now();
+  lastFace = now;
+  var vw = video.videoWidth || 640, vh = video.videoHeight || 480;
+  var A = lm[468], B = lm[473];
+  var dx = (A.x - B.x) * vw, dy = (A.y - B.y) * vh, d = Math.sqrt(dx * dx + dy * dy);
+  if (d < 2) { return; }
+  var f = (vw / 2) / Math.tan(CAM_FOV * Math.PI / 360);
+  var z = f * IPD / d * (S.k / 100);
+  var px = S.eye === 'left' ? B : (S.eye === 'right' ? A : { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 });
+  var sx = S.flip ? 1 : -1;
+  var minCut = 3 - S.smooth / 100 * 2.6, beta = 0.04;
+  goal.x = fx.f(sx * (px.x - 0.5) * vw * z / f, now, minCut, beta);
+  goal.y = fy.f(-(px.y - 0.5) * vh * z / f, now, minCut, beta);
+  goal.z = fz.f(z, now, minCut * 0.6, beta);
+  status('ok', 'Eye tracking', Math.round(goal.z) + ' cm');
+}
+
+/* ---------- render loop ---------- */
+var t0 = Date.now();
+function frame() {
+  var now = Date.now(), t = (now - t0) / 1000, a;
+  if (mode === 'touch' && now - lastInput > 3500) {
+    goal.x = G.base.x + Math.sin(t * 0.5) * S.sw * 0.5;
+    goal.y = G.base.y + Math.sin(t * 0.9) * S.sw * 0.2;
+    goal.z = G.base.z;
+  }
+  if (mode === 'camera' && lastFace && now - lastFace > 1500) {
+    goal.x += (G.base.x - goal.x) * 0.03; goal.y += (G.base.y - goal.y) * 0.03; goal.z += (G.base.z - goal.z) * 0.03;
+    if (now - lastFace > 1600) { status('warn', 'Face lost', 'easing to center'); }
+  }
+  a = mode === 'camera' ? 0.6 : 0.12;
+  rel.x += (goal.x - rel.x) * a; rel.y += (goal.y - rel.y) * a; rel.z += (goal.z - rel.z) * a;
+  rel.z = Math.max(rel.z, 8);
+
+  if (current) {
+    if (S.spin) { current.rotation.y += 0.006; }
+    current.rotation.x = turn;
+    if (beating) {
+      var ph = (t * 1.2) % 1; /* 72 beats per minute */
+      var p = Math.exp(-Math.pow((ph - 0.08) / 0.05, 2)) + 0.55 * Math.exp(-Math.pow((ph - 0.3) / 0.06, 2));
+      current.scale.setScalar(current.userData.base * (1 + 0.07 * p));
+    }
+  }
+  var pe = eyeWorld(), i, P;
+  for (i = 0; i < G.panels.length; i++) {
+    P = G.panels[i];
+    renderer.setViewport(P.vp[0], P.vp[1], P.vp[2], P.vp[3]);
+    renderer.setScissor(P.vp[0], P.vp[1], P.vp[2], P.vp[3]);
+    if (offAxis(P, pe)) { renderer.render(scene, cam); }
+    else { renderer.clear(); }
+  }
+  requestAnimationFrame(frame);
+}
+
+function relayout() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  computeLayout();
+  buildRoom();
+  placeModel();
+  if (mode === 'touch') { goal.x = G.base.x; goal.y = G.base.y; goal.z = G.base.z; }
+}
+
+/* ---------- controls ---------- */
+function pressed(id, on) { $(id).setAttribute('aria-pressed', on ? 'true' : 'false'); }
+function bindRange(id, keyName, out, fmt) {
+  var el = $(id);
+  el.value = S[keyName];
+  $(out).textContent = fmt(S[keyName]);
+  el.addEventListener('input', function () {
+    S[keyName] = parseFloat(el.value);
+    $(out).textContent = fmt(S[keyName]);
+    save(); relayout();
+  });
+}
+function cm(v) { return (Math.round(v * 10) / 10) + ' cm'; }
+function pct(v) { return v + '%'; }
+function deg(v) { return v + '°'; }
+bindRange('sW', 'sw', 'vW', cm);
+bindRange('sD', 'depth', 'vD', cm);
+bindRange('sP', 'pop', 'vP', pct);
+bindRange('sS', 'smooth', 'vS', pct);
+bindRange('sK', 'k', 'vK', pct);
+bindRange('sA', 'angle', 'vA', deg);
+bindRange('sF', 'fold', 'vF', pct);
+
+function toggle(id, keyName) {
+  pressed(id, S[keyName]);
+  $(id).addEventListener('click', function () {
+    S[keyName] = !S[keyName]; save(); pressed(id, S[keyName]);
+    room.visible = S.room;
+  });
+}
+toggle('tFlip', 'flip'); toggle('tRoom', 'room'); toggle('tSpin', 'spin');
+
+$('tEye').textContent = 'Eye: ' + S.eye;
+$('tEye').addEventListener('click', function () {
+  S.eye = S.eye === 'both' ? 'left' : (S.eye === 'left' ? 'right' : 'both');
+  $('tEye').textContent = 'Eye: ' + S.eye; save();
+});
+$('tTurn').addEventListener('click', function () { turn = (turn + Math.PI / 2) % (Math.PI * 2); });
+$('tReset').addEventListener('click', function () {
+  try { localStorage.removeItem(KEY); localStorage.removeItem('drgpt-holo-v1'); } catch (e) {}
+  location.reload();
+});
+
+function setLayout(l) {
+  S.layout = l; save();
+  pressed('lFlat', l === 'flat'); pressed('lFold', l === 'fold');
+  pressed('pFlat', l === 'flat'); pressed('pFold', l === 'fold');
+  pressed('bLayout', l === 'fold');
+  $('foldOpts').style.display = l === 'fold' ? 'block' : 'none';
+  relayout();
+}
+$('lFlat').addEventListener('click', function () { setLayout('flat'); });
+$('lFold').addEventListener('click', function () { setLayout('fold'); });
+$('pFlat').addEventListener('click', function () { setLayout('flat'); });
+$('pFold').addEventListener('click', function () { setLayout('fold'); });
+$('bLayout').addEventListener('click', function () { setLayout(S.layout === 'fold' ? 'flat' : 'fold'); });
+
+$('mHeart').addEventListener('click', function () { pickModel('heart'); });
+$('mDna').addEventListener('click', function () { pickModel('dna'); });
+$('mMol').addEventListener('click', function () { pickModel('mol'); });
+$('bLoad').addEventListener('click', function () { $('file').click(); });
+$('file').addEventListener('change', function () {
+  var f = this.files && this.files[0];
+  if (!f) { return; }
+  var rd = new FileReader();
+  rd.onload = function () {
+    try { setModel(stlModel(rd.result, f.name)); paintModels(''); }
+    catch (e) { $('hModel').textContent = 'That file could not be read as an STL model.'; }
+  };
+  rd.readAsArrayBuffer(f);
+});
+
+function openSet(on) {
+  $('set').className = on ? 'open' : '';
+  $('bSet').setAttribute('aria-expanded', on ? 'true' : 'false');
+  pressed('bSet', on);
+}
+$('bSet').addEventListener('click', function () { openSet($('set').className !== 'open'); });
+$('sClose').addEventListener('click', function () { openSet(false); });
+$('bFull').addEventListener('click', function () {
+  var el = document.documentElement, fn = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (fn) { try { var r = fn.call(el); if (r && r.then) { r.then(null, function () {}); } } catch (e) {} }
+});
+function hideUI() { document.body.classList.add('bare'); openSet(false); }
+$('bHide').addEventListener('click', hideUI);
+$('bTrack').addEventListener('click', function () {
+  if (mode === 'camera') { return; }
+  $('intro').className = ''; say('');
+});
+$('iCam').addEventListener('click', startCamera);
+$('iTouch').addEventListener('click', function () { $('intro').className = 'gone'; lastInput = 0; status('', 'Touch', 'drag to look around'); });
+
+/* bank card calibrator */
+function drawCard() {
+  var pxPerCm = window.innerWidth / S.sw, w = CARD_W * pxPerCm;
+  var shp = $('cardShape');
+  shp.style.width = w + 'px';
+  shp.style.height = (w * 0.6306) + 'px';
+  $('calV').textContent = 'Screen width: ' + cm(S.sw);
+}
+$('bCard').addEventListener('click', function () {
+  $('calW').value = S.sw; drawCard(); $('cal').className = 'open'; $('calW').focus();
+});
+$('calW').addEventListener('input', function () { S.sw = parseFloat(this.value); drawCard(); });
+$('calDone').addEventListener('click', function () {
+  $('cal').className = ''; save();
+  $('sW').value = S.sw; $('vW').textContent = cm(S.sw);
+  relayout();
+});
+
+document.addEventListener('keydown', function (e) {
+  if (e.target && e.target.tagName === 'INPUT') { return; }
+  var k = e.key;
+  if (k === '1') { pickModel('heart'); }
+  else if (k === '2') { pickModel('dna'); }
+  else if (k === '3') { pickModel('mol'); }
+  else if (k === 'f' || k === 'F') { setLayout(S.layout === 'fold' ? 'flat' : 'fold'); }
+  else if (k === 'h' || k === 'H') {
+    if (document.body.classList.contains('bare')) { document.body.classList.remove('bare'); } else { hideUI(); }
+  }
+  else if (k === 'Escape') { openSet(false); $('cal').className = ''; document.body.classList.remove('bare'); }
+});
+
+window.addEventListener('resize', relayout);
+window.addEventListener('orientationchange', function () { setTimeout(relayout, 300); });
+
+setLayout(S.layout === 'fold' ? 'fold' : 'flat');
+pickModel(S.model === 'dna' || S.model === 'mol' ? S.model : 'heart');
+status('', 'Touch', '');
+frame();
+})();
+</script>
+</body>
+</html>
