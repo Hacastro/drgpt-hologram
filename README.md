@@ -2,8 +2,8 @@
 
 An eye-tracked 3D viewer for phones, foldables and laptops. A beating heart, a DNA helix, a molecule or your own STL model stands in a box behind the screen, or in the crease of a folded phone. The view shifts as your eye moves.
 
-Live: https://hacastro.github.io/drgpt-hologram/
-Earlier versions: https://hacastro.github.io/drgpt-hologram/v2.html and https://hacastro.github.io/drgpt-hologram/v1.html
+Live: https://www.harveycastromd.com/tools/hologram (this github.io address now forwards there)
+Archived builds: https://hacastro.github.io/drgpt-hologram/v3.html, https://hacastro.github.io/drgpt-hologram/v2.html and https://hacastro.github.io/drgpt-hologram/v1.html
 
 ## How to use
 
@@ -14,6 +14,12 @@ Earlier versions: https://hacastro.github.io/drgpt-hologram/v2.html and https://
 5. In **Settings**, tap **Match a bank card** and size the outline to a real card. In fold mode, set **Fold opening** to the angle you see from the side.
 
 Keys on a laptop: 1 heart, 2 DR GPT™ logo, 3 Harvey portrait, 4 DNA, 5 molecule, F toggles fold mode, H hides the controls, Esc closes panels.
+
+## Files
+
+- `app.js` is the app code loaded by the page on harveycastromd.com, served through jsDelivr pinned to a commit.
+- `index.html` forwards to the page on harveycastromd.com.
+- `v1.html`, `v2.html`, `v3.html` are archived standalone builds.
 
 ## What changed in v3
 
