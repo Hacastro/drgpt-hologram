@@ -17,7 +17,7 @@ var RM = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: red
 var DEF = {
   sw: Math.round(window.innerWidth / (isTouch ? 60 : 40) * 10) / 10,
   depth: 0, pop: 45, smooth: 50, k: 100, flip: false, eye: 'both',
-  room: true, spin: !RM, model: 'holoheart', layout: 'flat', angle: 110, fold: 50, preview: true
+  room: true, spin: !RM, model: 'rocket', v38: false, layout: 'flat', angle: 110, fold: 50, preview: true
 };
 DEF.depth = Math.min(40, Math.max(4, Math.round(DEF.sw * 1.2)));
 var S = {};
@@ -33,6 +33,8 @@ var S = {};
     }
   }
   S.depth = clamp(S.depth, 2, 40); S.sw = clamp(S.sw, 4, 60); S.pop = clamp(S.pop, 0, 100);
+  /* v3.8: the rocket launch becomes the opening scene, once, for visitors still on the old default */
+  if (!S.v38) { if (S.model === 'holoheart') { S.model = 'rocket'; } S.v38 = true; }
 })();
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
@@ -1346,7 +1348,7 @@ toggle('tPrev', 'preview');
 $('tFace').addEventListener('click', faceToggle); pressed('tFace', !!S.noface);
 
 /* ---------- Sprint 3: stage loop, share, analytics preferences ---------- */
-var loopTimer = null, LOOP = ['holoheart', 'harvey', 'rocket', 'virus', 'neural', 'earth', 'logo', 'cells', 'dna'], loopI = 0;
+var loopTimer = null, LOOP = ['rocket', 'harvey', 'holoheart', 'neural', 'virus', 'earth', 'cells', 'dna', 'logo'], loopI = 0;
 function startLoop() {
   stopLoop();
   loopI = Math.max(0, LOOP.indexOf(S.model));
