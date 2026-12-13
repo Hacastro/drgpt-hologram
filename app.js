@@ -556,7 +556,9 @@ function rocketModel() {
 
   /* ----- smoke and flash ----- */
   var smokeTex = soft([[0, 'rgba(255,255,255,.95)'], [0.45, 'rgba(235,240,242,.5)'], [1, 'rgba(235,240,242,0)']]);
-  var puffs = [], N = 46;
+  /* lighter smoke on small or older devices keeps the launch smooth */
+  var lowEnd = (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) || (navigator.deviceMemory && navigator.deviceMemory <= 3);
+  var puffs = [], N = lowEnd ? 24 : 46;
   for (i = 0; i < N; i++) {
     var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, color: 0xdde4e6, transparent: true, opacity: 0, depthWrite: false }));
     sp.userData = { a: i / N * Math.PI * 2 + Math.sin(i * 7.3) * 0.4, v: 0.35 + ((i * 37) % 10) / 22, d: ((i * 53) % 17) / 17 * 1.4, up: 0.05 + ((i * 29) % 7) / 40 };
