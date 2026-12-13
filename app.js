@@ -1423,7 +1423,7 @@ window.addEventListener('resize', relayout);
 window.addEventListener('orientationchange', function () { setTimeout(relayout, 300); });
 
 setLayout(S.layout === 'fold' ? 'fold' : 'flat');
-pickModel(/^(dna|mol|logo|harvey|holoheart)$/.test(S.model) ? S.model : 'holoheart');
+pickModel(/^(rocket|harvey|body|portrait|logo|holoheart|heart|virus|cells|pills|neural|dna|atom|mol|earth)$/.test(S.model) ? S.model : 'rocket');
 status('', 'Touch', '');
 frame();
 })();
