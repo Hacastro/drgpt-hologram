@@ -89,3 +89,6 @@ https://www.harveycastromd.com · /HarveyCastroMD
 - Visitors inside the LinkedIn, Facebook or Instagram app see a short note under the headline: the in-app browser often blocks the camera, use the menu to open in a browser, or copy the link. Tilt and touch becomes the first button for them.
 - Desktop visitors see a "Best on a phone" QR under the headline.
 - Share sheet now sits above the cookie bar.
+
+## v4.2 (2026-12-12)
+- New scene: Royal flush, the best hand in poker. Original card art drawn in code (hearts, A K Q J 10, DR GPT card back), deals face down, flips into a fanned hand at different depths, light sweep, ROYAL FLUSH label, chips on a felt table. 14-second loop. Second in the strip and the stage loop. Link: ?scene=poker
