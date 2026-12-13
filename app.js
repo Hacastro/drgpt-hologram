@@ -1,4 +1,4 @@
-/* DR GPT Hologram v4.3. ES5. (c) 2026 Harvey Castro, MD, MBA. All rights reserved. */
+/* DR GPT Hologram v4.4. ES5. (c) 2026 Harvey Castro, MD, MBA. All rights reserved. */
 (function () {
 'use strict';
 /* DR GPT Hologram v2. ES5 only. Original code for DR GPT Labs. */
@@ -263,6 +263,77 @@ function heartModel() {
   grp.userData = { size: 3.0, beat: true, label: 'Stylized heart, 72 bpm. Illustration' };
   return grp;
 }
+/* v4.4: premium card faces shared by the poker scenes. Original design drawn in code. */
+var PRO_RED = '#b3122a', PRO_INK = '#14181a', PRO_GOLD = '#b8913a';
+function proSuit(x, s, cx, cy, sz, flip, col) {
+  x.save(); x.translate(cx, cy); if (flip) { x.rotate(Math.PI); } x.scale(sz / 100, sz / 100); x.fillStyle = col; x.beginPath();
+  if (s === 'H') { x.moveTo(0, 42); x.bezierCurveTo(-70, -4, -52, -62, 0, -26); x.bezierCurveTo(52, -62, 70, -4, 0, 42); }
+  else if (s === 'D') { x.moveTo(0, -50); x.quadraticCurveTo(18, -18, 38, 0); x.quadraticCurveTo(18, 18, 0, 50); x.quadraticCurveTo(-18, 18, -38, 0); x.quadraticCurveTo(-18, -18, 0, -50); }
+  else if (s === 'S') { x.moveTo(0, -50); x.bezierCurveTo(-70, 0, -50, 50, -6, 22); x.lineTo(-18, 50); x.lineTo(18, 50); x.lineTo(6, 22); x.bezierCurveTo(50, 50, 70, 0, 0, -50); }
+  else { x.arc(0, -22, 21, 0, Math.PI * 2); x.moveTo(-20, 10); x.arc(-22, 10, 21, 0, Math.PI * 2); x.moveTo(42, 10); x.arc(22, 10, 21, 0, Math.PI * 2); x.moveTo(-7, 12); x.lineTo(-17, 50); x.lineTo(17, 50); x.lineTo(7, 12); }
+  x.closePath(); x.fill(); x.restore();
+}
+function proRR(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.lineTo(X + w - r, Y); x.quadraticCurveTo(X + w, Y, X + w, Y + r); x.lineTo(X + w, Y + h - r); x.quadraticCurveTo(X + w, Y + h, X + w - r, Y + h); x.lineTo(X + r, Y + h); x.quadraticCurveTo(X, Y + h, X, Y + h - r); x.lineTo(X, Y + r); x.quadraticCurveTo(X, Y, X + r, Y); x.closePath(); }
+var PIPS = {
+  2: [[0.5, 0.2], [0.5, 0.8]], 3: [[0.5, 0.2], [0.5, 0.5], [0.5, 0.8]],
+  4: [[0.3, 0.2], [0.7, 0.2], [0.3, 0.8], [0.7, 0.8]], 5: [[0.3, 0.2], [0.7, 0.2], [0.5, 0.5], [0.3, 0.8], [0.7, 0.8]],
+  6: [[0.3, 0.2], [0.7, 0.2], [0.3, 0.5], [0.7, 0.5], [0.3, 0.8], [0.7, 0.8]],
+  7: [[0.3, 0.2], [0.7, 0.2], [0.5, 0.35], [0.3, 0.5], [0.7, 0.5], [0.3, 0.8], [0.7, 0.8]],
+  8: [[0.3, 0.2], [0.7, 0.2], [0.5, 0.35], [0.3, 0.5], [0.7, 0.5], [0.5, 0.65], [0.3, 0.8], [0.7, 0.8]],
+  9: [[0.3, 0.2], [0.7, 0.2], [0.3, 0.4], [0.7, 0.4], [0.5, 0.5], [0.3, 0.6], [0.7, 0.6], [0.3, 0.8], [0.7, 0.8]],
+  10: [[0.3, 0.2], [0.7, 0.2], [0.5, 0.3], [0.3, 0.4], [0.7, 0.4], [0.3, 0.6], [0.7, 0.6], [0.5, 0.7], [0.3, 0.8], [0.7, 0.8]]
+};
+function proCardTex(code, W) {
+  var H = Math.round(W * 1.4), c = document.createElement('canvas'); c.width = W; c.height = H;
+  var x = c.getContext('2d'), u = W / 100, r = code.charAt(0) === 'T' ? '10' : code.charAt(0), s = code.charAt(1);
+  var col = (s === 'H' || s === 'D') ? PRO_RED : PRO_INK, i, half;
+  /* card stock */
+  proRR(x, 0, 0, W, H, 6 * u); var g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#fffefa'); g.addColorStop(1, '#f3efe4'); x.fillStyle = g; x.fill();
+  x.strokeStyle = 'rgba(184,145,58,.55)'; x.lineWidth = 0.6 * u; proRR(x, 2.4 * u, 2.4 * u, W - 4.8 * u, H - 4.8 * u, 4.5 * u); x.stroke();
+  /* corner indices, both ends */
+  function idx() {
+    x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+    x.font = '700 ' + (r === '10' ? 15 : 17) * u + 'px "Playfair Display", "Times New Roman", Georgia, serif';
+    if (r === '10') { x.save(); x.scale(0.82, 1); x.fillText(r, 11 * u / 0.82, 20 * u); x.restore(); } else { x.fillText(r, 11 * u, 20 * u); }
+    proSuit(x, s, 11 * u, 29 * u, 11 * u, false, col);
+  }
+  idx(); x.save(); x.translate(W, H); x.rotate(Math.PI); idx(); x.restore();
+  var L = 22 * u, T = 14 * u, PW = W - 44 * u, PH = H - 28 * u;
+  if (r === 'A') {
+    x.strokeStyle = 'rgba(184,145,58,.6)'; x.lineWidth = 0.5 * u;
+    for (i = 0; i < 3; i++) { x.beginPath(); x.arc(W / 2, H / 2, (26 + i * 3) * u, 0, Math.PI * 2); x.stroke(); }
+    proSuit(x, s, W / 2, H / 2, 46 * u, false, col);
+  } else if (PIPS[r]) {
+    var P = PIPS[r];
+    for (i = 0; i < P.length; i++) { proSuit(x, s, L + P[i][0] * PW, T + P[i][1] * PH, 15 * u, P[i][1] > 0.55, col); }
+  } else {
+    /* court card: gold frame, double-ended */
+    x.save(); proRR(x, L, T, PW, PH, 2 * u); x.clip();
+    var bg = x.createLinearGradient(0, T, 0, T + PH); bg.addColorStop(0, '#fbf3df'); bg.addColorStop(0.5, '#f0e2bf'); bg.addColorStop(1, '#fbf3df'); x.fillStyle = bg; x.fillRect(L, T, PW, PH);
+    x.strokeStyle = 'rgba(184,145,58,.22)'; x.lineWidth = 0.35 * u;
+    for (i = -PH; i < PW + PH; i += 3.2 * u) { x.beginPath(); x.moveTo(L + i, T); x.lineTo(L + i - PH * 0.6, T + PH); x.stroke(); x.beginPath(); x.moveTo(L + i, T); x.lineTo(L + i + PH * 0.6, T + PH); x.stroke(); }
+    half = function () {
+      var cx = W / 2, cy = T + PH * 0.25, k = (r === 'K') ? '#1f3a5f' : (r === 'Q' ? '#6b1f3a' : '#1f4f46');
+      /* crown */
+      x.beginPath(); x.moveTo(cx - 14 * u, cy - 6 * u); x.lineTo(cx - 16 * u, cy - 20 * u); x.lineTo(cx - 7 * u, cy - 12 * u); x.lineTo(cx, cy - 24 * u); x.lineTo(cx + 7 * u, cy - 12 * u); x.lineTo(cx + 16 * u, cy - 20 * u); x.lineTo(cx + 14 * u, cy - 6 * u); x.closePath();
+      var cg = x.createLinearGradient(0, cy - 24 * u, 0, cy - 6 * u); cg.addColorStop(0, '#f6dc8a'); cg.addColorStop(1, '#a87a22'); x.fillStyle = cg; x.fill(); x.strokeStyle = '#6e4f14'; x.lineWidth = 0.5 * u; x.stroke();
+      x.fillStyle = PRO_RED; x.beginPath(); x.arc(cx, cy - 10 * u, 1.6 * u, 0, Math.PI * 2); x.fill(); x.fillStyle = '#1f5fa8'; x.beginPath(); x.arc(cx - 8 * u, cy - 9 * u, 1.2 * u, 0, Math.PI * 2); x.arc(cx + 8 * u, cy - 9 * u, 1.2 * u, 0, Math.PI * 2); x.fill();
+      /* monogram medallion */
+      x.fillStyle = k; x.beginPath(); x.ellipse(cx, cy + 12 * u, 17 * u, 15 * u, 0, 0, Math.PI * 2); x.fill();
+      x.strokeStyle = PRO_GOLD; x.lineWidth = 1.1 * u; x.stroke(); x.lineWidth = 0.4 * u; x.beginPath(); x.ellipse(cx, cy + 12 * u, 14.5 * u, 12.5 * u, 0, 0, Math.PI * 2); x.stroke();
+      x.fillStyle = '#f6e3a8'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 ' + 20 * u + 'px "Playfair Display", "Times New Roman", Georgia, serif'; x.fillText(r, cx, cy + 13.5 * u);
+      proSuit(x, s, cx + 22 * u, cy - 14 * u, 8 * u, false, col);
+    };
+    half(); x.save(); x.translate(W, H); x.rotate(Math.PI); half(); x.restore();
+    x.strokeStyle = 'rgba(110,79,20,.6)'; x.lineWidth = 0.5 * u; x.beginPath(); x.moveTo(L, T + PH * 0.62); x.lineTo(L + PW, T + PH * 0.38); x.stroke();
+    x.restore();
+    x.strokeStyle = PRO_GOLD; x.lineWidth = 1.2 * u; proRR(x, L, T, PW, PH, 2 * u); x.stroke();
+    x.lineWidth = 0.4 * u; proRR(x, L + 1.6 * u, T + 1.6 * u, PW - 3.2 * u, PH - 3.2 * u, 1.5 * u); x.stroke();
+  }
+  var tx = new THREE.CanvasTexture(c); tx.anisotropy = 8; return tx;
+}
+var PRO_EDGE = null;
+function proEdge() { if (!PRO_EDGE) { PRO_EDGE = new THREE.MeshStandardMaterial({ color: 0xd4b05a, metalness: 0.7, roughness: 0.3, emissive: 0x5a4210, emissiveIntensity: 0.4 }); } return PRO_EDGE; }
 /* v4.2: royal flush, the best hand in poker. Original card art drawn in code. */
 function pokerModel() {
   var grp = new THREE.Group(), RED = '#d7263d', W = 512, H = 716;
@@ -298,16 +369,17 @@ function pokerModel() {
     rr(x, W, H, 40); x.fillStyle = '#0d2f33'; x.fill(); x.strokeStyle = '#7fd6c9'; x.lineWidth = 10; rr(x, W, H, 40); x.stroke();
     x.save(); rr(x, W, H, 40); x.clip(); x.strokeStyle = 'rgba(127,214,201,.25)'; x.lineWidth = 3;
     for (var d = -H; d < W + H; d += 32) { x.beginPath(); x.moveTo(d, 0); x.lineTo(d + H, H); x.stroke(); x.beginPath(); x.moveTo(d, H); x.lineTo(d + H, 0); x.stroke(); }
-    x.restore(); x.fillStyle = '#0b1a1d'; x.beginPath(); x.arc(W / 2, H / 2, 110, 0, Math.PI * 2); x.fill();
+    x.restore(); x.strokeStyle = '#d4b05a'; x.lineWidth = 6; rr(x, W, H, 40); x.save(); x.translate(26, 26); x.scale((W - 52) / W, (H - 52) / H); rr(x, W, H, 30); x.restore(); x.stroke();
+    x.fillStyle = '#0b1a1d'; x.beginPath(); x.arc(W / 2, H / 2, 110, 0, Math.PI * 2); x.fill(); x.strokeStyle = '#d4b05a'; x.lineWidth = 5; x.beginPath(); x.arc(W / 2, H / 2, 118, 0, Math.PI * 2); x.stroke();
     x.fillStyle = '#ff5a4e'; x.font = '800 70px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('DR', W / 2, H / 2 - 32); x.fillText('GPT', W / 2, H / 2 + 38);
   })(bc.getContext('2d'));
   var backTex = new THREE.CanvasTexture(bc);
-  var edge = new THREE.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.6 });
+  var edge = proEdge();
   var backM = new THREE.MeshStandardMaterial({ map: backTex, roughness: 0.5, emissive: 0xffffff, emissiveMap: backTex, emissiveIntensity: 0.35, transparent: true, alphaTest: 0.5 });
   var geo = new THREE.BoxGeometry(1, 1.4, 0.018), ranks = ['10', 'J', 'Q', 'K', 'A'], cards = [], i;
   for (i = 0; i < 5; i++) {
-    var ft = face(ranks[i]);
-    var fm = new THREE.MeshStandardMaterial({ map: ft, roughness: 0.45, emissive: 0xffffff, emissiveMap: ft, emissiveIntensity: 0.45, transparent: true, alphaTest: 0.5 });
+    var ft = proCardTex(['TH', 'JH', 'QH', 'KH', 'AH'][i], 640);
+    var fm = new THREE.MeshStandardMaterial({ map: ft, roughness: 0.45, emissive: 0xffffff, emissiveMap: ft, emissiveIntensity: 0.28, transparent: true, alphaTest: 0.5 });
     var card = new THREE.Mesh(geo, [edge, edge, edge, edge, fm, backM]);
     var a = (i - 2) * 0.26;
     card.userData.fan = { x: Math.sin(a) * 2.5, y: Math.cos(a) * 2.5 - 2.35, z: -0.6 + i * 0.3, rz: -a };
@@ -353,7 +425,7 @@ function pokerModel() {
       }
       title.material.opacity = c < 3.2 ? 0 : (c < 4 ? (c - 3.2) / 0.8 : (c < 11 ? 1 : Math.max(0, 1 - (c - 11) / 0.6)));
       title.position.y = 1.5 + Math.sin(t * 1.2) * 0.04;
-      for (j = 0; j < 5; j++) { u = c - 4 - j * 0.22; cards[j].material[4].emissiveIntensity = 0.45 + (u > 0 && u < 0.6 ? Math.sin(u / 0.6 * Math.PI) * 0.45 : 0); }
+      for (j = 0; j < 5; j++) { u = c - 4 - j * 0.22; cards[j].material[4].emissiveIntensity = 0.28 + (u > 0 && u < 0.6 ? Math.sin(u / 0.6 * Math.PI) * 0.45 : 0); }
     }
   };
   grp.userData.tick(0, 0);
@@ -384,7 +456,7 @@ function handsModel() {
     x.textAlign = 'left'; x.fillStyle = '#ffffff'; x.font = '700 50px system-ui, -apple-system, sans-serif'; x.fillText(name, 120, 66);
     return new THREE.CanvasTexture(c);
   }
-  var cg = new THREE.PlaneGeometry(0.36, 0.5), lg = new THREE.PlaneGeometry(1.7, 0.425), rows = [], i, j;
+  var cg = new THREE.PlaneGeometry(0.36, 0.504), lg = new THREE.PlaneGeometry(1.7, 0.425), rows = [], i, j;
   for (i = 0; i < 10; i++) {
     var row = new THREE.Group(), codes = HANDS[i][1].split(' '), mats = [];
     var lm = new THREE.MeshBasicMaterial({ map: labelTex(i + 1, HANDS[i][0], i === 0), transparent: true });
@@ -392,7 +464,7 @@ function handsModel() {
     var gm = new THREE.MeshBasicMaterial({ color: 0xff5a4e, transparent: true, opacity: 0, depthWrite: false });
     var glow = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 0.56), gm); glow.position.set(0.12, 0, -0.02); row.add(glow); row.userData.gm = gm;
     for (j = 0; j < 5; j++) {
-      var m = new THREE.MeshBasicMaterial({ map: cardTex(codes[j]), color: 0xd9e2e0, side: THREE.DoubleSide });
+      var m = new THREE.MeshBasicMaterial({ map: proCardTex(codes[j], 256), color: 0xd9e2e0, side: THREE.DoubleSide, transparent: true, alphaTest: 0.5 });
       var cd = new THREE.Mesh(cg, m); cd.position.set(0.32 + j * 0.4, 0, j * 0.004); row.add(cd); mats.push(m);
     }
     row.position.set(0, 2.5 - i * 0.56, 0.9 - i * 0.2); row.userData.mats = mats; row.userData.lm = lm;
