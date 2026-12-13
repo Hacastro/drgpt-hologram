@@ -1,4 +1,4 @@
-/* DR GPT Hologram v3.6. ES5. (c) 2026 Harvey Castro, MD, MBA. All rights reserved. */
+/* DR GPT Hologram v4.1. ES5. (c) 2026 Harvey Castro, MD, MBA. All rights reserved. */
 (function () {
 'use strict';
 /* DR GPT Hologram v2. ES5 only. Original code for DR GPT Labs. */
@@ -1636,4 +1636,39 @@ setLayout(S.layout === 'fold' ? 'fold' : 'flat');
 })();
 status('', 'Touch', '');
 frame();
+/* ---------- v4.1: visitors from LinkedIn and other in-app browsers, desktop QR, share sheet above the cookie bar ---------- */
+(function () {
+  var ua = navigator.userAgent || '';
+  var inApp = /LinkedInApp|FBAN|FBAV|FB_IAB|Instagram|Twitter|MicroMessenger|Line\//i.test(ua);
+  var appName = /LinkedInApp/i.test(ua) ? 'LinkedIn' : (/FBAN|FBAV|FB_IAB/i.test(ua) ? 'Facebook' : (/Instagram/i.test(ua) ? 'Instagram' : 'this app'));
+  var touch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+  var wide = window.matchMedia && window.matchMedia('(min-width:900px)').matches;
+  var st = document.createElement('style');
+  st.textContent = '#shp{z-index:2147483600!important}' +
+    '#card .inapp{margin:12px 0 0;padding:12px 14px;border-radius:14px;background:rgba(255,90,78,.12);border:1px solid rgba(255,90,78,.5);color:#f2fbf9;font:500 14px/1.4 system-ui,-apple-system,sans-serif}' +
+    '#card .inapp b{color:#ffb3ad}#card .inapp button{margin-top:8px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;font:600 14px system-ui,sans-serif}' +
+    '#card .deskqr{display:flex;gap:14px;align-items:center;margin:12px 0 0;padding:12px;border-radius:14px;background:rgba(127,214,201,.08);border:1px solid rgba(127,214,201,.35)}' +
+    '#card .deskqr img{width:112px;height:112px;border-radius:10px;background:#fff;flex:0 0 auto}#card .deskqr p{margin:0;color:#dff3ef;font:500 14px/1.4 system-ui,sans-serif}#card .deskqr b{color:#7fd6c9}';
+  document.head.appendChild(st);
+  var go = document.querySelector('#card .go'), top = document.querySelector('#card .mv-hint');
+  if (!go || !top) { return; }
+  if (inApp) {
+    var n = document.createElement('div'); n.className = 'inapp'; n.setAttribute('role', 'note');
+    n.innerHTML = '<b>Opened inside ' + appName + '?</b> Its built-in browser often blocks the camera. For eye tracking, tap the <b>•••</b> menu and choose <b>Open in browser</b>. Tilt and touch work right here.<br><button type="button" id="iaCopy">Copy link to open in your browser</button>';
+    top.parentNode.insertBefore(n, top);
+    $('iaCopy').addEventListener('click', function () {
+      var u = SHARE_BASE + '?scene=' + S.model + '&utm_source=' + (appName === 'this app' ? 'inapp' : appName.toLowerCase()) + '&utm_medium=social&utm_campaign=hologram', b = this;
+      function ok() { b.textContent = 'Copied. Paste it in Safari or Chrome'; }
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(u).then(ok, function () { toast(u, 9000); }); } else { toast(u, 9000); }
+      track('hologram_inapp_copy', { app: appName });
+    });
+    var iTouch = $('iTouch'), iCam = $('iCam');
+    if (iTouch && iCam) { iTouch.className = 'primary'; iCam.className = ''; iTouch.textContent = 'Start with tilt and touch'; iCam.textContent = 'Try eye tracking'; go.insertBefore(iTouch, iCam); }
+    track('hologram_inapp', { app: appName });
+  } else if (wide && !touch) {
+    var q = document.createElement('div'); q.className = 'deskqr';
+    q.innerHTML = '<img alt="QR code: scan with your phone to open the DR GPT Hologram" src="' + APP_BASE + 'share_qr.png"><p><b>Best on a phone.</b> Scan with your phone camera to open it there, or start below with your laptop camera.</p>';
+    top.parentNode.insertBefore(q, top);
+  }
+})();
 })();

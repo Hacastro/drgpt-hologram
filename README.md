@@ -84,3 +84,8 @@ Demonstration only. Not a medical device.
 
 © 2026 Harvey Castro, MD, MBA. All rights reserved.
 https://www.harveycastromd.com · /HarveyCastroMD
+
+## v4.1 (2026-12-12)
+- Visitors inside the LinkedIn, Facebook or Instagram app see a short note under the headline: the in-app browser often blocks the camera, use the menu to open in a browser, or copy the link. Tilt and touch becomes the first button for them.
+- Desktop visitors see a "Best on a phone" QR under the headline.
+- Share sheet now sits above the cookie bar.
