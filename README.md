@@ -21,6 +21,10 @@ Keys on a laptop: 1 heart, 2 DR GPT™ logo, 3 Harvey portrait, 4 DNA, 5 molecul
 - `index.html` forwards to the page on harveycastromd.com.
 - `v1.html`, `v2.html`, `v3.html` are archived standalone builds.
 
+## What changed in v3.5
+
+- Move sign: when eye tracking starts, a track with a red dot follows your head. Lean left and right until both ends light up, then a small reminder stays on screen: keep moving to see it in 3D. Touch mode shows a drag hint until the first drag. Hidden in clean view.
+
 ## What changed in v3.4
 
 - Keep-moving coach: if your head stays still for a few seconds while eye tracking, a short animated card asks you to lean side to side, then gets out of the way as soon as you move.

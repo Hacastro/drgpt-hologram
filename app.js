@@ -1,4 +1,4 @@
-/* DR GPT Hologram v3.4. ES5. (c) 2026 Harvey Castro, MD, MBA. All rights reserved. */
+/* DR GPT Hologram v3.5. ES5. (c) 2026 Harvey Castro, MD, MBA. All rights reserved. */
 (function () {
 'use strict';
 /* DR GPT Hologram v2. ES5 only. Original code for DR GPT Labs. */
@@ -807,6 +807,7 @@ function startCamera() {
         $('iCam').disabled = false; $('iCam').textContent = 'Start eye tracking';
         say('');
         mv.camStart = Date.now(); mv.samples = []; mv.lastHint = 0;
+        mgStartCamera();
         toast('Keep moving: close one eye and lean slowly side to side', 3600);
         pump();
       });
@@ -829,6 +830,7 @@ function stopCamera() {
   trackBtn(false);
   lastFace = 0; lastInput = 0;
   status('', 'Touch', 'drag to look around');
+  mgSet('off');
   toast('Eye tracking stopped. The camera is off.');
 }
 function pump() {
@@ -858,6 +860,7 @@ function onFace(res) {
   goal.z = fz.f(z, now, minCut * 0.6, beta);
   status('ok', 'Eye tracking', Math.round(goal.z) + ' cm');
   mvSample(goal.x, now);
+  mgOnEye(goal.x);
   drawPreview(A, B);
 }
 
@@ -877,6 +880,65 @@ function onFace(res) {
     ul.insertBefore(first, ul.firstChild);
   }
 })();
+
+/* ---------- move sign: a live track that mirrors the head, plus a standing reminder ---------- */
+var mg = { el: null, dot: null, L: null, R: null, txt: null, phase: 'off', cx: null, cxN: 0, cxSum: 0, left: false, right: false, doneAt: 0, touchUsed: false };
+(function () {
+  var host = $('drgpt-hologram') || document.body;
+  var st = document.createElement('style');
+  st.textContent = '#drgpt-hologram .mv-sign{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:25;width:calc(100% - 32px);max-width:360px;padding:10px 14px 12px;border-radius:18px;background:rgba(6,14,16,.82);border:1px solid rgba(127,214,201,.45);color:#f2fbf9;font:600 15px/1.35 system-ui,-apple-system,Segoe UI,sans-serif;text-align:center;opacity:0;pointer-events:none;transition:opacity .4s}' +
+    '#drgpt-hologram .mv-sign.on{opacity:1}#drgpt-hologram .mv-sign.mini{opacity:.72;max-width:280px;padding:8px 12px}' +
+    'body.bare #drgpt-hologram .mv-sign{display:none}' +
+    '#drgpt-hologram .mv-track{position:relative;height:30px;margin:8px 6px 2px;border-radius:999px;background:rgba(127,214,201,.12);border:1px solid rgba(127,214,201,.3)}' +
+    '#drgpt-hologram .mv-end{position:absolute;top:50%;transform:translateY(-50%);font:700 13px system-ui,sans-serif;color:#9fb8b4;padding:0 10px}' +
+    '#drgpt-hologram .mv-end.l{left:0}#drgpt-hologram .mv-end.r{right:0}#drgpt-hologram .mv-end.hit{color:#062a24;background:#7fd6c9;border-radius:999px;padding:3px 10px}' +
+    '#drgpt-hologram .mv-dot{position:absolute;top:50%;left:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#ff5a4e;box-shadow:0 0 12px rgba(255,90,78,.8);transition:left .08s linear}' +
+    '#drgpt-hologram .mv-sign.mini .mv-track{display:none}';
+  document.head.appendChild(st);
+  var d = document.createElement('div');
+  d.className = 'mv-sign'; d.setAttribute('role', 'status'); d.setAttribute('aria-live', 'polite');
+  d.innerHTML = '<span class="mv-txt"></span><div class="mv-track" aria-hidden="true"><span class="mv-end l">&#9664; Left</span><span class="mv-end r">Right &#9654;</span><span class="mv-dot"></span></div>';
+  host.appendChild(d);
+  mg.el = d; mg.txt = d.querySelector('.mv-txt'); mg.dot = d.querySelector('.mv-dot');
+  mg.L = d.querySelector('.mv-end.l'); mg.R = d.querySelector('.mv-end.r');
+})();
+function mgSet(phase, text, mini) {
+  mg.phase = phase;
+  if (phase === 'off') { mg.el.className = 'mv-sign'; return; }
+  if (mg.txt.textContent !== text) { mg.txt.textContent = text; }
+  mg.el.className = 'mv-sign on' + (mini ? ' mini' : '');
+}
+function mgStartCamera() {
+  mg.cx = null; mg.cxN = 0; mg.cxSum = 0; mg.left = false; mg.right = false; mg.doneAt = 0;
+  mg.L.className = 'mv-end l'; mg.R.className = 'mv-end r';
+  mgSet('guide', 'Move your head left and right. The red dot follows you.', false);
+}
+function mgOnEye(x) {
+  if (mg.phase === 'off' || mode !== 'camera') { return; }
+  if (mg.cx === null) {
+    mg.cxSum += x; mg.cxN++;
+    if (mg.cxN >= 12) { mg.cx = mg.cxSum / mg.cxN; }
+    return;
+  }
+  var dx = x - mg.cx, reach = 4;   /* 4 cm each way counts */
+  var p = Math.max(-1, Math.min(1, dx / (reach * 1.25)));
+  mg.dot.style.left = (50 + p * 36) + '%';
+  if (mg.phase !== 'guide') { return; }
+  if (dx < -reach && !mg.left) { mg.left = true; mg.L.className = 'mv-end l hit'; }
+  if (dx > reach && !mg.right) { mg.right = true; mg.R.className = 'mv-end r hit'; }
+  if (mg.left && mg.right) {
+    mg.doneAt = Date.now();
+    mgSet('praise', 'You have got it. Keep moving to look around the model.', false);
+    setTimeout(function () { if (mg.phase === 'praise' && mode === 'camera') { mgSet('remind', '↔ Keep moving to see it in 3D', true); } }, 3200);
+  }
+}
+function mgStartTouch() {
+  mg.touchUsed = false;
+  mgSet('touch', 'Drag your finger across the screen to look around the model.', true);
+}
+canvas.addEventListener('pointerdown', function () {
+  if (mg.phase === 'touch' && !mg.touchUsed) { mg.touchUsed = true; setTimeout(function () { if (mg.phase === 'touch') { mgSet('off'); } }, 1500); }
+});
 
 /* ---------- move coach: the 3D only shows when the viewer moves ---------- */
 var mv = { samples: [], camStart: 0, shown: false, shows: 0, lastHint: 0, praised: false, el: null };
@@ -926,6 +988,7 @@ setInterval(function () {
     return;
   }
   var wait = mv.shows === 0 ? 2500 : (mv.shows < 4 ? 9000 : 20000);
+  if (mg.phase === 'guide' && now - mv.camStart < 12000) { return; }
   if (!mv.shown && still && now - mv.camStart > 2500 && now - mv.lastHint > wait) { mvShow(); }
 }, 400);
 
@@ -1127,7 +1190,7 @@ $('sPrivacy').addEventListener('click', function () {
   toast('Analytics preferences are not available on this page');
 });
 $('iCam').addEventListener('click', startCamera);
-$('iTouch').addEventListener('click', function () { $('intro').className = 'gone'; lastInput = 0; status('', 'Touch', 'drag to look around'); toast('Drag across the screen to look around'); });
+$('iTouch').addEventListener('click', function () { $('intro').className = 'gone'; lastInput = 0; status('', 'Touch', 'drag to look around'); mgStartTouch(); });
 
 /* bank card calibrator */
 function drawCard() {
