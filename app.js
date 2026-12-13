@@ -10,6 +10,25 @@ var KEY = 'drgpt-holo-v2';
 var isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 
 function $(id) { return document.getElementById(id); }
+/* the app builds its own screen, so the Webflow page only needs the script tags */
+var SHELL = "<div id=\"drgpt-hologram\">\n<canvas id=\"stage\" aria-label=\"3D hologram view\"></canvas>\n<div id=\"fold\"></div>\n<canvas id=\"cam\" width=\"120\" height=\"90\" aria-label=\"Camera preview with the tracked eye marked. Stays on this device.\"></canvas>\n<div id=\"toast\" role=\"status\" aria-live=\"polite\"></div>\n<div id=\"hud\" aria-live=\"polite\">\n  <span class=\"pill\"><span id=\"dot\"></span><b id=\"hMode\">Touch</b> <span id=\"hEye\"></span></span>\n  <span class=\"pill\" id=\"hModel\">Rocket launch and booster catch. 3D illustration, not to scale</span>\n</div>\n<div id=\"bar\" role=\"toolbar\" aria-label=\"Controls\">\n  <label class=\"pick\"><span class=\"vh\">Model</span>\n    <select id=\"mSel\" aria-label=\"Choose a model\">\n      <optgroup label=\"Science and AI\">\n        <option value=\"rocket\">Rocket launch and catch (new)</option>\n        <option value=\"neural\">Neural network (AI)</option>\n        <option value=\"earth\">Earth and satellites</option>\n        <option value=\"dna\">DNA double helix</option>\n        <option value=\"atom\">Atom and orbits</option>\n        <option value=\"mol\">Molecule</option>\n      </optgroup>\n      <optgroup label=\"Meet Harvey\">\n        <option value=\"harvey\">Harvey Castro, MD (3D scan)</option>\n        <option value=\"body\">Harvey, full body scan</option>\n        <option value=\"portrait\">Harvey, photo relief</option>\n        <option value=\"logo\">DR GPT™ logo</option>\n      </optgroup>\n      <optgroup label=\"Medicine\">\n        <option value=\"holoheart\">Hologram heart</option>\n        <option value=\"virus\">Virus with spike proteins</option>\n        <option value=\"cells\">Red blood cells flowing</option>\n        <option value=\"heart\">Beating heart</option>\n        <option value=\"pills\">Medication capsules</option>\n      </optgroup>\n      <optgroup label=\"Your own\">\n        <option value=\"photo\">Load a photo…</option>\n        <option value=\"stl\">Load a 3D model (GLB, OBJ, STL)…</option>\n        <option value=\"custom\" hidden>Your file</option>\n      </optgroup>\n    </select>\n  </label>\n  <input id=\"file\" type=\"file\" accept=\".glb,.gltf,.obj,.stl\" hidden>\n  <input id=\"pfile\" type=\"file\" accept=\"image/*\" hidden>\n    <button id=\"bTrack\" class=\"primary\" aria-pressed=\"false\" title=\"Start or stop eye tracking\">Eyes</button>\n  <button id=\"bLayout\" class=\"wide\" aria-pressed=\"false\">Fold mode</button>\n  <button id=\"bSet\" aria-expanded=\"false\" aria-controls=\"set\">Settings</button>\n  <button id=\"bFull\" class=\"wide\">Full screen</button>\n  <button id=\"bHide\" class=\"wide\" title=\"Double-tap the scene to bring the controls back\">Hide</button>\n</div>\n<div id=\"intro\">\n  <div id=\"card\">\n    <span class=\"tag\">Demo</span>\n    <h1>A 3D hologram that floats above your screen</h1>\n    <p>Your phone watches where your eye is and redraws the scene from that exact spot, so the model looks like it stands in real space behind the glass.</p>\n    <p class=\"mv-hint\"><b>Keep moving:</b> lean side to side to look around it.</p>\n    <div class=\"pose\" role=\"group\" aria-label=\"How is your screen set up?\">\n      <button id=\"pFlat\" aria-pressed=\"true\">\n        <svg viewBox=\"0 0 160 90\" aria-hidden=\"true\"><rect x=\"48\" y=\"8\" width=\"64\" height=\"72\" rx=\"8\" fill=\"none\" stroke=\"#7fd6c9\" stroke-width=\"3\"/><circle cx=\"80\" cy=\"15\" r=\"2.5\" fill=\"#7fd6c9\"/><path d=\"M80 58c-10-8-16-13-16-19a7 7 0 0 1 16-3 7 7 0 0 1 16 3c0 6-6 11-16 19z\" fill=\"#ff5a4e\"/><line x1=\"20\" y1=\"84\" x2=\"140\" y2=\"84\" stroke=\"#3b5552\" stroke-width=\"2\"/></svg>\n        <b>Flat screen</b><span>Phone standing up, tablet or laptop</span>\n      </button>\n      <button id=\"pFold\" aria-pressed=\"false\">\n        <svg viewBox=\"0 0 160 90\" aria-hidden=\"true\"><path d=\"M44 80 L60 12\" stroke=\"#7fd6c9\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M44 80 L130 80\" stroke=\"#7fd6c9\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><circle cx=\"58\" cy=\"19\" r=\"2.5\" fill=\"#7fd6c9\"/><path d=\"M92 74c-9-7-14-11-14-16a6 6 0 0 1 14-3 6 6 0 0 1 14 3c0 5-5 9-14 16z\" fill=\"#ff5a4e\"/><ellipse cx=\"92\" cy=\"79\" rx=\"16\" ry=\"2.5\" fill=\"#ff5a4e\" opacity=\".35\"/></svg>\n        <b>Folded like a laptop</b><span>Foldable phone, fold running left to right</span>\n      </button>\n    </div>\n    <ol>\n      <li>Allow the camera, sit centered, about an arm's length away.</li>\n      <li><b>Keep moving.</b> Close one eye and lean slowly side to side, up and down. The 3D only appears while your view changes. Holding still makes it look flat.</li>\n      <li>Optional: for true-to-life size, match a bank card in Settings.</li>\n    </ol>\n    <details class=\"tips\"><summary>Tips for the best 3D</summary>\n      <ul>\n        <li><b>Close one eye.</b> With one eye, your brain stops seeing a flat screen and trusts the motion.</li>\n        <li><b>Prop the phone up</b> at arm's length, centered on your face. Move your head slowly side to side.</li>\n        <li><b>Light your face evenly.</b> Avoid a bright window behind you.</li>\n        <li><b>Turn brightness up and dim the room.</b> The hologram pops on a dark screen.</li>\n        <li><b>Match a bank card once</b> in Settings for true real-world scale.</li>\n        <li><b>Start with the strongest scenes:</b> the rocket launch and catch, Harvey's 3D scan, the hologram heart, neural network, virus.</li>\n      </ul></details>\n    <div class=\"go\">\n      <button id=\"iCam\" class=\"primary\">Start eye tracking</button>\n      <button id=\"iTouch\">Use tilt or touch instead</button>\n    </div>\n    <div id=\"msg\" role=\"status\"></div>\n    <small>Demonstration only. Not a medical device. Camera frames are processed on this device and are never uploaded.</small>\n    <a class=\"cta\" href=\"https://www.harveycastromd.com/speaker\">Want this live at your event? Book Harvey for a stage demo</a>\n    <small>DR GPT™ Labs · <a href=\"https://www.harveycastromd.com\">https://www.harveycastromd.com</a> · /HarveyCastroMD</small>\n  </div>\n</div>\n<div id=\"set\" role=\"dialog\" aria-label=\"Settings\">\n  <div class=\"head\"><h2>Settings</h2><button id=\"sClose\" aria-label=\"Close settings\">Close</button></div>\n  <h3>Present</h3>\n  <div class=\"row\">\n    <button id=\"sHide\">Clean view</button>\n    <button id=\"sLoop\">Stage loop</button>\n  </div>\n  <div class=\"row\">\n    <button id=\"sFull\">Full screen</button>\n    <button id=\"sShare\">Share</button>\n  </div>\n  <div class=\"row\"><button id=\"sRec\">Record a 10-second clip</button></div>\n  <p class=\"note\">Stage loop runs the rocket launch and catch (its full 26-second flight), then Harvey's 3D scan, the hologram heart, neural network, virus, Earth, blood cells, DNA and logo, 12 seconds each. Double-tap to stop.</p>\n  <h3>Best results</h3>\n  <p class=\"note\">Close one eye, keep the phone steady at arm's length and keep your head moving slowly side to side, light your face evenly, screen brightness up. Strongest scenes: the rocket launch and catch, Harvey's 3D scan, the hologram heart, neural network, virus.</p>\n  <h3>Layout</h3>\n  <div class=\"row\" role=\"group\" aria-label=\"Layout\">\n    <button id=\"lFlat\" aria-pressed=\"true\">Flat screen</button>\n    <button id=\"lFold\" aria-pressed=\"false\">Folded</button>\n  </div>\n  <div id=\"foldOpts\">\n    <label for=\"sA\">Fold opening <span id=\"vA\"></span></label>\n    <input id=\"sA\" type=\"range\" min=\"95\" max=\"170\" step=\"1\">\n    <label for=\"sF\">Fold line, from top <span id=\"vF\"></span></label>\n    <input id=\"sF\" type=\"range\" min=\"30\" max=\"70\" step=\"1\">\n    <p class=\"note\">90° is an upright L. Match the angle you see from the side.</p>\n  </div>\n  <h3>Calibrate</h3>\n  <label for=\"sW\">Screen width <span id=\"vW\"></span></label>\n  <input id=\"sW\" type=\"range\" min=\"4\" max=\"60\" step=\"0.1\">\n  <div class=\"row\"><button id=\"bCard\">Match a bank card</button></div>\n  <label for=\"sK\">Distance scale <span id=\"vK\"></span></label>\n  <input id=\"sK\" type=\"range\" min=\"50\" max=\"200\" step=\"5\">\n  <label for=\"sS\">Smoothing <span id=\"vS\"></span></label>\n  <input id=\"sS\" type=\"range\" min=\"0\" max=\"90\" step=\"5\">\n  <div class=\"row\">\n    <button id=\"tFlip\" aria-pressed=\"false\">Flip left/right</button>\n    <button id=\"tEye\">Eye: both</button>\n  </div>\n  <div class=\"row\"><button id=\"tPrev\" aria-pressed=\"true\">Camera preview</button><button id=\"tFace\" aria-pressed=\"false\">Hide my face</button></div>\n  <p class=\"note\">Hide my face keeps eye tracking on and shows only your eye dots. You can also tap the preview itself.</p>\n  <h3>Scene</h3>\n  <label for=\"sD\">Depth behind the glass <span id=\"vD\"></span></label>\n  <input id=\"sD\" type=\"range\" min=\"2\" max=\"40\" step=\"0.5\">\n  <label for=\"sP\">Bring forward <span id=\"vP\"></span></label>\n  <input id=\"sP\" type=\"range\" min=\"0\" max=\"100\" step=\"5\">\n  <div class=\"row\">\n    <button id=\"tRoom\" aria-pressed=\"true\">Room grid</button>\n    <button id=\"tSpin\" aria-pressed=\"true\">Auto spin</button>\n  </div>\n  <div class=\"row\">\n    <button id=\"tTurn\">Turn model 90°</button>\n    <button id=\"tReset\">Reset all</button>\n  </div>\n  <p class=\"note\">Keys: 0 hologram heart, 1 heart, 2 logo, 3 Harvey, 4 DNA, 5 virus, 6 neural, 7 Earth, 8 blood cells, 9 atom. F fold, H clean view, S stage loop, Esc close.</p>\n  <h3>About</h3>\n  <a class=\"cta\" href=\"https://www.harveycastromd.com/speaker\">Book Harvey for a live stage demo</a>\n  <div class=\"row\"><button id=\"sPrivacy\">Analytics preferences</button></div>\n  <p class=\"note\">Demonstration only. Not a medical device. Camera frames stay on this device.</p>\n</div>\n<div id=\"cal\" role=\"dialog\" aria-label=\"Screen calibration\">\n  <div id=\"calBox\">\n    <h2 style=\"margin:0 0 6px\">Match a bank card</h2>\n    <p>Hold any bank card or ID card flat on the screen. Drag the slider until the outline is exactly the card's size.</p>\n    <div id=\"cardShape\"></div>\n    <input id=\"calW\" type=\"range\" min=\"4\" max=\"60\" step=\"0.05\" aria-label=\"Screen width in centimeters\">\n    <p id=\"calV\" style=\"margin-top:6px\"></p>\n    <div class=\"row\"><button id=\"calDone\" class=\"primary\">Done</button></div>\n  </div>\n</div>\n<a id=\"back\" href=\"https://www.harveycastromd.com/dr-gpt-labs\">DR GPT™ Labs</a>\n</div>";
+if (!document.getElementById('drgpt-hologram')) {
+  var shellHost = document.createElement('div'); shellHost.innerHTML = SHELL;
+  document.body.appendChild(shellHost.firstChild);
+} else {
+  /* older pages still carry the markup: add what this version expects */
+  (function () {
+    var sh = document.getElementById('sShare');
+    if (sh && !document.getElementById('sRec')) { var row = document.createElement('div'); row.className = 'row'; row.innerHTML = '<button id="sRec">Record a 10-second clip</button>'; sh.parentNode.parentNode.insertBefore(row, sh.parentNode.nextSibling); }
+    var it = document.getElementById('iTouch'); if (it) { it.textContent = 'Use tilt or touch instead'; }
+  })();
+}
+var APP_BASE = (function () {
+  var ss = document.getElementsByTagName('script'), i, m;
+  for (i = 0; i < ss.length; i++) { m = (ss[i].src || '').match(/^(https:\/\/cdn\.jsdelivr\.net\/gh\/Hacastro\/drgpt-hologram@[^\/]+\/)/); if (m) { return m[1]; } }
+  return 'https://cdn.jsdelivr.net/gh/Hacastro/drgpt-hologram@main/';
+})();
+function track(name, params) { try { if (typeof window.gtag === 'function') { window.gtag('event', name, params || {}); } } catch (e) {} }
 function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
 
 /* ---------- settings ---------- */
@@ -582,14 +601,17 @@ function rocketModel() {
     p.userData.outer.material.opacity = 0.72 + Math.sin(t * 19) * 0.08;
   }
   function sm(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
-  var CYCLE = 26, startT = null, SEP = 10.2, CATCH = 19.8;
+  var CYCLE = 26, SEP = 10.2, CATCH = 19.8, clk = { acc: 0, last: null, paused: false };
   var bySep = stackBase + 0.042 * Math.pow(SEP - 4, 2);
   var byCatch = CATCH_Y + 0.07 - (BH - 0.16);
-  root.userData = { size: 3.9, sway: true, swayAmp: 0.45, loopSecs: CYCLE,
+  root.userData = { size: 3.9, sway: true, swayAmp: 0.45, loopSecs: CYCLE, isRocket: true,
+    restart: function () { clk.acc = 0; clk.paused = false; },
+    togglePause: function () { clk.paused = !clk.paused; return clk.paused; },
     label: 'Rocket launch and booster catch: liftoff, stage separation, the booster flies back and the tower arms catch it. 3D illustration, not to scale',
     tick: function (t) {
-      if (startT === null) { startT = t; }
-      var c = (t - startT) % CYCLE, by = stackBase, bx = 0, rz = 0, fl = 0, op = 1, j, s2;
+      if (clk.last === null) { clk.last = t; }
+      var dt = t - clk.last; clk.last = t; if (!clk.paused) { clk.acc += Math.max(0, Math.min(dt, 0.1)); }
+      var c = clk.acc % CYCLE, by = stackBase, bx = 0, rz = 0, fl = 0, op = 1, j, s2;
       var sep = c > SEP ? c - SEP : 0;
       /* ignition and ascent */
       if (c >= 2.5 && c < 4) { fl = (c - 2.5) / 1.5; }
@@ -873,6 +895,8 @@ function pickModel(m) {
   if (m === 'photo') { $('mSel').value = S.model; $('pfile').click(); return; }
   if (m === 'stl') { $('mSel').value = S.model; $('file').click(); return; }
   S.model = m; save();
+  if (typeof syncStrip === 'function') { syncStrip(m); }
+  track('hologram_scene', { scene: m });
   $('mSel').value = m;
   if (m === 'dna') { setModel(dnaModel()); }
   else if (m === 'mol') { setModel(molModel()); }
@@ -1080,6 +1104,179 @@ function onFace(res) {
   }
 })();
 
+/* ---------- v4: start screen over the live scene, tilt, scene strip, recording, rocket controls ---------- */
+(function () {
+  var st = document.createElement('style');
+  st.textContent =
+    '#intro{background:linear-gradient(to top,rgba(4,10,11,.97) 0%,rgba(4,10,11,.9) 48%,rgba(4,10,11,.15) 78%,rgba(4,10,11,0) 100%)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;place-items:end center!important}' +
+    '#card{background:rgba(8,16,18,.9)!important;margin:0 auto!important;max-height:58vh;overflow:auto}' +
+    '#card .mv-hint{margin:8px 0 0!important;color:#c9efe8!important}#card .mv-hint b{color:#7fd6c9}' +
+    '#strip{position:fixed;left:0;right:0;bottom:66px;z-index:20;display:flex;gap:8px;overflow-x:auto;padding:6px max(12px,env(safe-area-inset-left));scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none}' +
+    '#strip::-webkit-scrollbar{display:none}#intro:not(.gone)~#strip,body.bare #strip{display:none}' +
+    '#strip button{flex:0 0 auto;scroll-snap-align:start;width:64px;height:64px;padding:0;border-radius:14px;border:2px solid rgba(127,214,201,.25);background:#0b1a1d center/cover no-repeat;position:relative;overflow:hidden;color:#fff}' +
+    '#strip button[aria-pressed=true]{border-color:#ff5a4e;box-shadow:0 0 0 2px rgba(255,90,78,.35)}' +
+    '#strip button span{position:absolute;left:0;right:0;bottom:0;font:600 9px/1.2 system-ui,sans-serif;padding:2px 3px;background:rgba(0,0,0,.6);text-align:center}' +
+    '#strip button.rec{background:#2a0f0d;border-color:rgba(255,90,78,.6)}#strip button.rec i{display:block;width:16px;height:16px;border-radius:50%;background:#ff5a4e;margin:14px auto 0}' +
+    '#drgpt-hologram .mv-sign{bottom:146px!important}' +
+    '#rk{position:fixed;right:max(12px,env(safe-area-inset-right));top:62px;z-index:21;display:none;gap:6px}#rk.on{display:flex}body.bare #rk,#intro:not(.gone)~#rk{display:none!important}' +
+    '#rk button{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid rgba(127,214,201,.5);background:rgba(6,14,16,.8);color:#f2fbf9;font:600 13px system-ui,sans-serif}' +
+    '#recDot{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:40;display:none;padding:6px 12px;border-radius:999px;background:rgba(160,20,10,.85);color:#fff;font:700 13px system-ui,sans-serif}#recDot.on{display:block}';
+  document.head.appendChild(st);
+})();
+
+/* scene strip: pictures instead of a dropdown, best first, same order as the menu */
+var STRIP = [['rocket', 'Rocket'], ['harvey', 'Harvey 3D'], ['holoheart', 'Heart'], ['neural', 'AI network'], ['virus', 'Virus'], ['earth', 'Earth'], ['cells', 'Blood cells'], ['dna', 'DNA'], ['body', 'Full body'], ['logo', 'DR GPT™'], ['atom', 'Atom'], ['mol', 'Molecule'], ['heart', 'Heart beat'], ['pills', 'Capsules'], ['portrait', 'Photo 3D']];
+(function () {
+  var host = $('drgpt-hologram') || document.body, bar = document.createElement('div'), i, b;
+  bar.id = 'strip'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Scenes');
+  for (i = 0; i < STRIP.length; i++) {
+    b = document.createElement('button'); b.type = 'button';
+    b.setAttribute('data-m', STRIP[i][0]); b.setAttribute('aria-label', STRIP[i][1]); b.setAttribute('aria-pressed', 'false');
+    b.style.backgroundImage = 'url(' + APP_BASE + 'thumbs/' + STRIP[i][0] + '.jpg)';
+    b.innerHTML = '<span>' + STRIP[i][1] + '</span>';
+    b.addEventListener('click', function () { pickModel(this.getAttribute('data-m')); });
+    bar.appendChild(b);
+  }
+  var rb = document.createElement('button'); rb.type = 'button'; rb.className = 'rec'; rb.setAttribute('aria-label', 'Record a 10-second clip');
+  rb.innerHTML = '<i></i><span>Record</span>'; rb.addEventListener('click', function () { recordClip(); });
+  bar.appendChild(rb);
+  host.appendChild(bar);
+  var rk = document.createElement('div'); rk.id = 'rk';
+  rk.innerHTML = '<button type="button" id="rkAgain">↻ Launch again</button><button type="button" id="rkPause">Pause</button>';
+  host.appendChild(rk);
+  var rd = document.createElement('div'); rd.id = 'recDot'; rd.setAttribute('role', 'status'); rd.setAttribute('aria-live', 'polite'); host.appendChild(rd);
+  $('rkAgain').addEventListener('click', function () { if (current && current.userData.restart) { current.userData.restart(); $('rkPause').textContent = 'Pause'; track('hologram_rocket', { action: 'replay' }); } });
+  $('rkPause').addEventListener('click', function () { if (current && current.userData.togglePause) { var p = current.userData.togglePause(); this.textContent = p ? 'Play' : 'Pause'; } });
+})();
+function syncStrip(m) {
+  var bs = document.querySelectorAll('#strip button[data-m]'), i;
+  for (i = 0; i < bs.length; i++) { bs[i].setAttribute('aria-pressed', bs[i].getAttribute('data-m') === m ? 'true' : 'false'); }
+  var rk = $('rk'); if (rk) { rk.className = m === 'rocket' ? 'on' : ''; $('rkPause').textContent = 'Pause'; }
+}
+
+/* tilt: for people who skip the camera, tilting the phone moves the view */
+var tilt = { on: false, b0: null, g0: null, lastDrag: 0 };
+function onTilt(e) {
+  if (mode !== 'touch' || e.gamma === null || e.beta === null) { return; }
+  if (Date.now() - tilt.lastDrag < 1500) { return; }
+  if (tilt.g0 === null) { tilt.g0 = e.gamma; tilt.b0 = e.beta; }
+  var gx = Math.max(-1, Math.min(1, (e.gamma - tilt.g0) / 22)), by = Math.max(-1, Math.min(1, (e.beta - tilt.b0) / 22));
+  goal.x = G.base.x + gx * S.sw * 0.9;
+  goal.y = G.base.y - by * S.sw * 0.6;
+  goal.z = G.base.z;
+  lastInput = Date.now();
+  if (!tilt.on) { tilt.on = true; track('hologram_mode', { mode: 'tilt' }); }
+}
+function startTilt() {
+  tilt.g0 = null; tilt.b0 = null;
+  function go() { window.addEventListener('deviceorientation', onTilt); }
+  try {
+    if (window.DeviceOrientationEvent && typeof window.DeviceOrientationEvent.requestPermission === 'function') {
+      window.DeviceOrientationEvent.requestPermission().then(function (r) { if (r === 'granted') { go(); } }, function () {});
+    } else if (window.DeviceOrientationEvent) { go(); }
+  } catch (e) {}
+}
+canvas.addEventListener('pointerdown', function () { tilt.lastDrag = Date.now(); });
+canvas.addEventListener('pointermove', function (e) { if (e.buttons || e.pointerType === 'touch') { tilt.lastDrag = Date.now(); } });
+$('iTouch').addEventListener('click', function () { startTilt(); track('hologram_mode', { mode: 'touch' }); });
+$('iCam').addEventListener('click', function () { track('hologram_mode', { mode: 'camera' }); });
+
+/* record a 10-second clip of the scene, then share or save it */
+var recBusy = false;
+function recordClip() {
+  if (recBusy) { return; }
+  if (!canvas.captureStream || !window.MediaRecorder) { toast('Recording is not supported in this browser. Try Chrome or Safari.', 4200); return; }
+  var types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'], type = '', i;
+  for (i = 0; i < types.length; i++) { if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(types[i])) { type = types[i]; break; } }
+  var stream, rec, chunks = [];
+  try { stream = canvas.captureStream(30); rec = type ? new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 6000000 }) : new MediaRecorder(stream); }
+  catch (e) { toast('Recording could not start on this device.', 4200); return; }
+  recBusy = true; openSet(false);
+  var dot = $('recDot'), left = 10;
+  dot.textContent = '● Recording 10'; dot.className = 'on';
+  var tmr = setInterval(function () { left--; dot.textContent = '● Recording ' + left; if (left <= 0) { clearInterval(tmr); } }, 1000);
+  rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) { chunks.push(ev.data); } };
+  rec.onstop = function () {
+    dot.className = ''; recBusy = false;
+    var mt = rec.mimeType || type || 'video/webm', ext = /mp4/.test(mt) ? 'mp4' : 'webm';
+    var blob = new Blob(chunks, { type: mt.split(';')[0] }), name = 'dr-gpt-hologram-' + (S.model || 'scene') + '.' + ext;
+    track('hologram_record', { scene: S.model });
+    var file = null; try { file = new File([blob], name, { type: blob.type }); } catch (e2) {}
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: 'DR GPT™ Hologram', text: 'Made with the free DR GPT™ Hologram: https://www.harveycastromd.com/tools/hologram' }).then(null, function () { saveBlob(blob, name); });
+    } else { saveBlob(blob, name); }
+  };
+  rec.start(500);
+  setTimeout(function () { try { rec.stop(); } catch (e3) {} }, 10000);
+}
+function saveBlob(blob, name) {
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.parentNode.removeChild(a); }, 4000);
+  toast('Clip saved. Share it and tag /HarveyCastroMD', 4200);
+}
+if ($('sRec')) { $('sRec').addEventListener('click', function () { recordClip(); }); }
+
+/* ---------- easy sharing: one tap, the scene comes along, desktop visitors get a QR for their phone ---------- */
+var SHARE_BASE = 'https://www.harveycastromd.com/tools/hologram';
+var SCENE_NAMES = { rocket: 'a rocket launch', harvey: 'a 3D scan of Harvey Castro, MD', body: 'a full body 3D scan', holoheart: 'a glowing hologram heart', neural: 'an AI neural network', virus: 'a virus', earth: 'Earth and satellites', cells: 'blood cells', dna: 'a DNA helix', logo: 'the DR GPT™ logo', atom: 'an atom', mol: 'a molecule', heart: 'a beating heart', pills: 'capsules', portrait: 'a 3D photo' };
+function shareUrl(src) { return SHARE_BASE + '?scene=' + encodeURIComponent(S.model || 'rocket') + '&utm_source=' + src + '&utm_medium=share&utm_campaign=hologram'; }
+function shareText() { return 'Try this free 3D hologram on your phone: ' + (SCENE_NAMES[S.model] || 'a 3D scene') + ' floats above your screen. Lean side to side.'; }
+(function () {
+  var st = document.createElement('style');
+  st.textContent = '#shp{position:fixed;inset:0;z-index:50;display:none;place-items:end center;background:rgba(0,0,0,.55);padding:12px}#shp.on{display:grid}' +
+    '#shp .box{width:100%;max-width:420px;background:#0b1a1d;border:1px solid rgba(127,214,201,.4);border-radius:22px;padding:18px 16px;color:#f2fbf9;font:500 15px/1.4 system-ui,-apple-system,sans-serif}' +
+    '#shp h2{margin:0 0 4px;font-size:20px}#shp p{margin:0 0 12px;color:#b9cfcb}#shp .gr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}' +
+    '#shp .gr a,#shp .gr button{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:14px;border:1px solid rgba(127,214,201,.35);background:#10262a;color:#f2fbf9;font:600 14px system-ui,sans-serif;text-decoration:none;cursor:pointer}' +
+    '#shp .gr .pri{grid-column:1/-1;background:#ff5a4e;border-color:#ff5a4e;color:#fff;font-size:16px}' +
+    '#shp .qr{display:none;margin-top:12px;text-align:center}#shp .qr img{width:160px;height:160px;border-radius:10px;background:#fff}#shp .qr small{display:block;color:#b9cfcb;margin-top:4px}' +
+    '#shp .x{margin-top:12px;width:100%;min-height:44px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#f2fbf9;font:600 15px system-ui,sans-serif}' +
+    '#shareFab{position:fixed;right:max(12px,env(safe-area-inset-right));top:60px;z-index:22;min-height:40px;padding:0 14px;border-radius:999px;border:0;background:#ff5a4e;color:#fff;font:700 14px system-ui,sans-serif;box-shadow:0 6px 18px rgba(255,90,78,.35)}' +
+    'body.bare #shareFab{display:none}#rk{top:108px!important}' +
+    '@media (min-width:900px){#shp{place-items:center}#shp .qr{display:block}}';
+  document.head.appendChild(st);
+  var host = $('drgpt-hologram') || document.body;
+  var p = document.createElement('div'); p.id = 'shp'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-labelledby', 'shpT');
+  p.innerHTML = '<div class="box"><h2 id="shpT">Share the hologram</h2><p id="shpP">Send it to a friend. It opens on the scene you are looking at.</p><div class="gr">' +
+    (navigator.share ? '<button type="button" class="pri" id="shNative">Share…</button>' : '') +
+    '<a id="shWa" target="_blank" rel="noopener">WhatsApp</a><a id="shSms">Text</a><a id="shMail">Email</a>' +
+    '<a id="shX" target="_blank" rel="noopener">X</a><a id="shLi" target="_blank" rel="noopener">LinkedIn</a><a id="shFb" target="_blank" rel="noopener">Facebook</a>' +
+    '<button type="button" id="shCopy" style="grid-column:1/-1">Copy link</button></div>' +
+    '<div class="qr"><img alt="QR code: scan with your phone to open the DR GPT Hologram" src="' + APP_BASE + 'share_qr.png"><small>On a computer? Scan to open it on your phone, where the 3D works best.</small></div>' +
+    '<button type="button" class="x" id="shClose">Close</button></div>';
+  host.appendChild(p);
+  var fab = document.createElement('button'); fab.type = 'button'; fab.id = 'shareFab'; fab.textContent = 'Share';
+  fab.setAttribute('aria-haspopup', 'dialog'); host.appendChild(fab);
+  fab.addEventListener('click', openShare);
+  p.addEventListener('click', function (e) { if (e.target === p) { closeShare(); } });
+  $('shClose').addEventListener('click', closeShare);
+  if ($('shNative')) {
+    $('shNative').addEventListener('click', function () {
+      navigator.share({ title: 'DR GPT™ Hologram', text: shareText(), url: shareUrl('native') }).then(function () { track('hologram_share', { channel: 'native', scene: S.model }); closeShare(); }, function () {});
+    });
+  }
+  $('shCopy').addEventListener('click', function () {
+    var u = shareUrl('copy'), btn = this;
+    function done() { btn.textContent = 'Link copied'; track('hologram_share', { channel: 'copy', scene: S.model }); setTimeout(function () { btn.textContent = 'Copy link'; }, 2200); }
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(u).then(done, function () { toast(u, 8000); }); } else { toast(u, 8000); }
+  });
+  var ids = ['shWa', 'shSms', 'shMail', 'shX', 'shLi', 'shFb'], k;
+  for (k = 0; k < ids.length; k++) { $(ids[k]).addEventListener('click', function () { track('hologram_share', { channel: this.id.slice(2).toLowerCase(), scene: S.model }); }); }
+})();
+function openShare() {
+  var t = shareText();
+  $('shWa').href = 'https://wa.me/?text=' + encodeURIComponent(t + ' ' + shareUrl('whatsapp'));
+  $('shSms').href = 'sms:?&body=' + encodeURIComponent(t + ' ' + shareUrl('sms'));
+  $('shMail').href = 'mailto:?subject=' + encodeURIComponent('A free 3D hologram for your phone') + '&body=' + encodeURIComponent(t + '\n\n' + shareUrl('email'));
+  $('shX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(t) + '&url=' + encodeURIComponent(shareUrl('x'));
+  $('shLi').href = 'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(shareUrl('linkedin'));
+  $('shFb').href = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(shareUrl('facebook'));
+  $('shp').className = 'on'; track('hologram_share_open', { scene: S.model });
+  setTimeout(function () { var f = $('shNative') || $('shWa'); if (f) { f.focus(); } }, 30);
+}
+function closeShare() { $('shp').className = ''; $('shareFab').focus(); }
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('shp').className === 'on') { closeShare(); } });
+
 /* ---------- move sign: a live track that mirrors the head, plus a standing reminder ---------- */
 var mg = { el: null, dot: null, L: null, R: null, txt: null, phase: 'off', cx: null, cxN: 0, cxSum: 0, left: false, right: false, doneAt: 0, touchUsed: false };
 (function () {
@@ -1133,7 +1330,7 @@ function mgOnEye(x) {
 }
 function mgStartTouch() {
   mg.touchUsed = false;
-  mgSet('touch', 'Drag your finger across the screen to look around the model.', true);
+  mgSet('touch', 'Tilt your phone or drag your finger to look around the model.', true);
 }
 canvas.addEventListener('pointerdown', function () {
   if (mg.phase === 'touch' && !mg.touchUsed) { mg.touchUsed = true; setTimeout(function () { if (mg.phase === 'touch') { mgSet('off'); } }, 1500); }
@@ -1375,14 +1572,7 @@ function startLoop() {
 }
 function stopLoop() { if (loopTimer) { clearTimeout(loopTimer); loopTimer = null; toast('Stage loop stopped'); } }
 $('sLoop').addEventListener('click', startLoop);
-$('sShare').addEventListener('click', function () {
-  var url = 'https://www.harveycastromd.com/tools/hologram';
-  var data = { title: 'DR GPT™ Hologram', text: 'A heart that floats above your screen. Free from DR GPT™ Labs.', url: url };
-  if (navigator.share) { navigator.share(data).then(null, function () {}); return; }
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(url).then(function () { toast('Link copied'); }, function () { toast(url, 6000); });
-  } else { toast(url, 6000); }
-});
+$('sShare').addEventListener('click', function () { openSet(false); openShare(); });
 $('sPrivacy').addEventListener('click', function () {
   var bs = document.querySelectorAll('button'), i;
   for (i = 0; i < bs.length; i++) {
@@ -1440,7 +1630,10 @@ window.addEventListener('resize', relayout);
 window.addEventListener('orientationchange', function () { setTimeout(relayout, 300); });
 
 setLayout(S.layout === 'fold' ? 'fold' : 'flat');
-pickModel(/^(rocket|harvey|body|portrait|logo|holoheart|heart|virus|cells|pills|neural|dna|atom|mol|earth)$/.test(S.model) ? S.model : 'rocket');
+(function () {
+  var ok = /^(rocket|harvey|body|portrait|logo|holoheart|heart|virus|cells|pills|neural|dna|atom|mol|earth)$/, q = (location.search.match(/[?&]scene=([a-z]+)/) || [])[1];
+  pickModel(q && ok.test(q) ? q : (ok.test(S.model) ? S.model : 'rocket'));
+})();
 status('', 'Touch', '');
 frame();
 })();

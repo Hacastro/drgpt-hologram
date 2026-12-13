@@ -21,6 +21,19 @@ Keys on a laptop: 1 heart, 2 DR GPT™ logo, 3 Harvey portrait, 4 DNA, 5 molecul
 - `index.html` forwards to the page on harveycastromd.com.
 - `v1.html`, `v2.html`, `v3.html` are archived standalone builds.
 
+## What changed in v4.0
+
+- The app builds its own screen. The Webflow page only needs the three.js scripts and app.js, so an update is one commit and one changed script line.
+- The start card sits low and see-through, so the rocket is already flying behind it.
+- Tilt mode: choose "Use tilt or touch instead" and tilt the phone to look around the scene.
+- Scene strip: swipe through pictures of every scene, best first, plus a Record button.
+- Record a 10-second clip of the scene and share or save it.
+- Rocket controls: Launch again and Pause.
+- Easy sharing: a Share button on screen opens one sheet with your phone's share menu, WhatsApp, Text, Email, X, LinkedIn, Facebook and Copy link. Links open on the scene you were watching (?scene=rocket). On a computer the sheet shows a QR code to open it on your phone.
+- Bank card setup is optional.
+- Opt-in analytics events (only when the site's analytics are allowed): scene picks, camera, touch or tilt, shares and recordings.
+- Tools: tools/smoke_test.py, tools/render_videos.py, docs/NEW_SCENE_CHECKLIST.md.
+
 ## What changed in v3.10
 
 - Lighter smoke (24 clouds instead of 46) on phones with 4 or fewer CPU cores or 3 GB or less memory, so the launch stays smooth.
