@@ -1,4 +1,4 @@
-/* DR GPT Hologram v3.5. ES5. (c) 2026 Harvey Castro, MD, MBA. All rights reserved. */
+/* DR GPT Hologram v3.6. ES5. (c) 2026 Harvey Castro, MD, MBA. All rights reserved. */
 (function () {
 'use strict';
 /* DR GPT Hologram v2. ES5 only. Original code for DR GPT Labs. */
@@ -433,6 +433,131 @@ function pillsModel() {
     tick: function (t) { var q, u; for (q = 0; q < pills.length; q++) { u = pills[q].userData; var a2 = u.a + t * u.s; pills[q].position.set(Math.cos(a2) * u.r, u.y + Math.sin(t + q) * 0.05, Math.sin(a2) * u.r); pills[q].rotation.set(u.rx + t * 0.6, 0, u.rz + t * 0.4); } } };
   return grp;
 }
+/* ---------- heavy-lift rocket: stainless two-stage, procedural, no brand marks ---------- */
+var _rocketEnv = null;
+function rocketEnv() {
+  if (_rocketEnv) { return _rocketEnv; }
+  /* a small studio scene for reflections, so brushed steel reads as metal instead of black */
+  var es = new THREE.Scene(), i;
+  es.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.MeshBasicMaterial({ color: 0x55666b, side: THREE.BackSide })));
+  var lp = [[0, 6, 4, 0xffffff, 9, 4], [-6, 2, 3, 0xdff7f3, 5, 6], [6, 1, 3, 0xffffff, 4, 6], [5, -1, -4, 0xffb08a, 4, 3], [0, -7, 0, 0x2a3b3f, 12, 2]];
+  for (i = 0; i < lp.length; i++) {
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(lp[i][4], lp[i][5]), new THREE.MeshBasicMaterial({ color: lp[i][3], side: THREE.DoubleSide }));
+    m.position.set(lp[i][0], lp[i][1], lp[i][2]); m.lookAt(0, 0, 0); es.add(m);
+  }
+  var pm = new THREE.PMREMGenerator(renderer);
+  _rocketEnv = pm.fromScene(es, 0.04).texture;
+  pm.dispose();
+  return _rocketEnv;
+}
+function rocketModel() {
+  var grp = new THREE.Group(), env = rocketEnv(), i, k;
+  var R = 0.22, BH = 2.2, RH = 0.12, SH = 1.3;
+  var steel = new THREE.MeshStandardMaterial({ color: 0xe4e8ea, metalness: 0.85, roughness: 0.26, envMap: env, envMapIntensity: 1.5 });
+  var steelDark = new THREE.MeshStandardMaterial({ color: 0xb4babd, metalness: 0.85, roughness: 0.38, envMap: env, envMapIntensity: 1.3 });
+  var tile = new THREE.MeshStandardMaterial({ color: 0x15181a, metalness: 0.1, roughness: 0.85, envMap: env, envMapIntensity: 0.25 });
+  var seam = new THREE.MeshStandardMaterial({ color: 0x6d7376, metalness: 0.9, roughness: 0.5, envMap: env });
+  var engineM = new THREE.MeshStandardMaterial({ color: 0x3a3f42, metalness: 0.8, roughness: 0.45, envMap: env, side: THREE.DoubleSide });
+  /* booster */
+  var booster = new THREE.Mesh(new THREE.CylinderGeometry(R, R, BH, 48, 1), steel);
+  booster.position.y = BH / 2; grp.add(booster);
+  for (i = 1; i < 12; i++) {
+    var ring = new THREE.Mesh(new THREE.TorusGeometry(R + 0.002, 0.0035, 6, 48), seam);
+    ring.rotation.x = Math.PI / 2; ring.position.y = i * BH / 12; grp.add(ring);
+  }
+  /* chines (long side fairings) */
+  for (k = 0; k < 2; k++) {
+    var ch = new THREE.Mesh(new THREE.BoxGeometry(0.035, BH * 0.7, 0.03), steelDark);
+    var a = k * Math.PI + 0.3; ch.position.set(Math.cos(a) * (R + 0.012), BH * 0.42, Math.sin(a) * (R + 0.012)); ch.rotation.y = -a; grp.add(ch);
+  }
+  /* grid fins near the booster top */
+  for (k = 0; k < 4; k++) {
+    var fin = new THREE.Group(), fa = k * Math.PI / 2 + Math.PI / 4;
+    var frame = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.02), steelDark); fin.add(frame);
+    for (i = -2; i <= 2; i++) { var bar = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.115, 0.024), seam); bar.position.x = i * 0.035; bar.rotation.z = 0.7; fin.add(bar); }
+    fin.position.set(Math.cos(fa) * (R + 0.1), BH - 0.16, Math.sin(fa) * (R + 0.1)); fin.rotation.y = -fa + Math.PI / 2;
+    grp.add(fin);
+  }
+  /* engine section: skirt plus a ring of engine bells */
+  var skirt = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 1.04, 0.1, 48, 1, true), steelDark);
+  skirt.position.y = 0.05; grp.add(skirt);
+  var bells = [], bellG = new THREE.CylinderGeometry(0.018, 0.034, 0.07, 18, 1, true);
+  var rings = [[0, 1], [0.07, 6], [0.15, 12]];
+  for (i = 0; i < rings.length; i++) { for (k = 0; k < rings[i][1]; k++) {
+    var ba = k / rings[i][1] * Math.PI * 2, b = new THREE.Mesh(bellG, engineM);
+    b.position.set(Math.cos(ba) * rings[i][0], -0.03, Math.sin(ba) * rings[i][0]); grp.add(b); bells.push(b);
+  } }
+  /* hot staging ring with vents */
+  var hsr = new THREE.Mesh(new THREE.CylinderGeometry(R, R, RH, 48, 1, true), steelDark);
+  hsr.position.y = BH + RH / 2; grp.add(hsr);
+  for (k = 0; k < 16; k++) {
+    var va = k / 16 * Math.PI * 2, vent = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.07, 0.01), tile);
+    vent.position.set(Math.cos(va) * (R + 0.004), BH + RH / 2, Math.sin(va) * (R + 0.004)); vent.rotation.y = -va + Math.PI / 2; grp.add(vent);
+  }
+  /* upper stage: steel body, black heat shield on one side, ogive nose, flaps */
+  var y0 = BH + RH;
+  var ship = new THREE.Mesh(new THREE.CylinderGeometry(R, R, SH, 48, 1), steel);
+  ship.position.y = y0 + SH / 2; grp.add(ship);
+  for (i = 1; i < 7; i++) {
+    var r2 = new THREE.Mesh(new THREE.TorusGeometry(R + 0.002, 0.003, 6, 48), seam);
+    r2.rotation.x = Math.PI / 2; r2.position.y = y0 + i * SH / 7; grp.add(r2);
+  }
+  var shield = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.006, R + 0.006, SH, 40, 1, true, Math.PI / 2, Math.PI), tile);
+  shield.position.y = y0 + SH / 2; grp.add(shield);
+  var np = [], NH = 0.62, q;
+  for (q = 0; q <= 24; q++) { var tt = q / 24; np.push(new THREE.Vector2(R * Math.sqrt(1 - tt * tt * 0.985), tt * NH)); }
+  var nose = new THREE.Mesh(new THREE.LatheGeometry(np, 48), steel);
+  nose.position.y = y0 + SH; grp.add(nose);
+  var nosePts = [];
+  for (q = 0; q <= 24; q++) { var t2 = q / 24; nosePts.push(new THREE.Vector2((R + 0.006) * Math.sqrt(1 - t2 * t2 * 0.985), t2 * NH)); }
+  var noseShield = new THREE.Mesh(new THREE.LatheGeometry(nosePts, 40, Math.PI / 2, Math.PI), tile);
+  noseShield.position.y = y0 + SH; grp.add(noseShield);
+  function flap(w, h, y, side, top) {
+    var sh = new THREE.Shape();
+    if (top) { sh.moveTo(0, 0); sh.lineTo(w, h * 0.25); sh.lineTo(w * 0.8, h); sh.lineTo(0, h); }
+    else { sh.moveTo(0, 0); sh.lineTo(w, 0); sh.lineTo(w * 0.75, h); sh.lineTo(0, h); }
+    var g = new THREE.ExtrudeGeometry(sh, { depth: 0.012, bevelEnabled: false });
+    var f = new THREE.Group(), steelF = new THREE.Mesh(g, steel), tf = new THREE.Mesh(g, tile);
+    tf.position.z = 0.012; tf.scale.set(1, 1, 0.3);
+    f.add(steelF); f.add(tf);
+    f.position.set(side * (R - 0.01), y, 0); f.scale.x = side;
+    return f;
+  }
+  var fl = [flap(0.16, 0.22, y0 + SH + 0.12, 1, true), flap(0.16, 0.22, y0 + SH + 0.12, -1, true), flap(0.22, 0.34, y0 + 0.06, 1, false), flap(0.22, 0.34, y0 + 0.06, -1, false)];
+  for (i = 0; i < fl.length; i++) { grp.add(fl[i]); }
+  /* exhaust: gradient cones, white-blue core fading into an orange plume */
+  function flameTex(stops) {
+    var c = document.createElement('canvas'); c.width = 4; c.height = 128;
+    var x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 128), j;
+    for (j = 0; j < stops.length; j++) { gr.addColorStop(stops[j][0], stops[j][1]); }
+    x.fillStyle = gr; x.fillRect(0, 0, 4, 128);
+    var tx = new THREE.CanvasTexture(c); return tx;
+  }
+  var coreTex = flameTex([[0, 'rgba(255,255,255,1)'], [0.15, 'rgba(235,245,255,1)'], [0.65, 'rgba(160,200,255,.55)'], [1, 'rgba(255,255,255,0)']]);
+  var outTex = flameTex([[0, 'rgba(255,220,150,1)'], [0.15, 'rgba(255,170,80,.9)'], [0.55, 'rgba(255,110,40,.55)'], [1, 'rgba(255,80,20,0)']]);
+  var plume = new THREE.Group(); plume.position.y = -0.07;
+  var core = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.02, 0.8, 28, 1, true), new THREE.MeshBasicMaterial({ map: coreTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  core.position.y = -0.4;
+  var outer = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.05, 1.5, 28, 1, true), new THREE.MeshBasicMaterial({ map: outTex, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  outer.position.y = -0.75;
+  var glow = new THREE.PointLight(0xff9a50, 1.6, 3); glow.position.y = -0.3;
+  plume.add(outer); plume.add(core); plume.add(glow); grp.add(plume);
+  /* center the stack on the holder */
+  var total = BH + RH + SH + NH;
+  var inner = new THREE.Group(), kids = grp.children.slice();
+  for (i = 0; i < kids.length; i++) { inner.add(kids[i]); }
+  inner.position.y = -total / 2 + 0.25;
+  var out = new THREE.Group(); out.add(inner);
+  out.userData = { size: total * 0.62, sway: true, swayAmp: 0.6,
+    label: 'Stainless steel heavy-lift rocket, two stages. 3D illustration, not to scale',
+    tick: function (t) {
+      var f1 = 1 + Math.sin(t * 31) * 0.06 + Math.sin(t * 17) * 0.05;
+      core.scale.set(1, f1, 1); outer.scale.set(1 + Math.sin(t * 23) * 0.04, f1 * (1 + Math.sin(t * 7) * 0.05), 1);
+      outer.material.opacity = 0.72 + Math.sin(t * 19) * 0.08;
+      glow.intensity = 1.4 + Math.sin(t * 27) * 0.3;
+    } };
+  return out;
+}
 function stlModel(buf, name) {
   var geo = new THREE.STLLoader().parse(buf);
   geo.computeVertexNormals(); geo.center(); geo.computeBoundingSphere();
@@ -687,6 +812,7 @@ function pickModel(m) {
   else if (m === 'neural') { setModel(neuralModel()); }
   else if (m === 'atom') { setModel(atomModel()); }
   else if (m === 'earth') { setModel(earthModel()); }
+  else if (m === 'rocket') { setModel(rocketModel()); }
   else if (m === 'pills') { setModel(pillsModel()); }
   else if (m === 'holoheart') { setModel(holoHeartModel()); }
   else { setModel(heartModel()); }
@@ -1164,7 +1290,7 @@ toggle('tPrev', 'preview');
 $('tFace').addEventListener('click', faceToggle); pressed('tFace', !!S.noface);
 
 /* ---------- Sprint 3: stage loop, share, analytics preferences ---------- */
-var loopTimer = null, LOOP = ['holoheart', 'harvey', 'virus', 'neural', 'earth', 'logo', 'cells', 'dna'], loopI = 0;
+var loopTimer = null, LOOP = ['holoheart', 'harvey', 'rocket', 'virus', 'neural', 'earth', 'logo', 'cells', 'dna'], loopI = 0;
 function startLoop() {
   stopLoop();
   loopI = Math.max(0, LOOP.indexOf(S.model));
