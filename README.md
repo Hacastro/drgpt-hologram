@@ -21,6 +21,10 @@ Keys on a laptop: 1 heart, 2 DR GPT™ logo, 3 Harvey portrait, 4 DNA, 5 molecul
 - `index.html` forwards to the page on harveycastromd.com.
 - `v1.html`, `v2.html`, `v3.html` are archived standalone builds.
 
+## What changed in v3.7
+
+- The rocket now launches: launch mount and tower with arms that swing open, ignition with billowing smoke lit by the flame, liftoff, hot staging with a flash, the booster flipping back and the upper stage flying on, then a reset. Brushed steel and hexagon heat tiles for a more real look.
+
 ## What changed in v3.6
 
 - New model: a stainless steel two-stage heavy-lift rocket with grid fins, flaps, a heat shield and a live engine plume. Built in code, no brand marks. In the Science and AI group and in the stage loop.

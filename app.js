@@ -451,112 +451,168 @@ function rocketEnv() {
   return _rocketEnv;
 }
 function rocketModel() {
-  var grp = new THREE.Group(), env = rocketEnv(), i, k;
-  var R = 0.22, BH = 2.2, RH = 0.12, SH = 1.3;
-  var steel = new THREE.MeshStandardMaterial({ color: 0xe4e8ea, metalness: 0.85, roughness: 0.26, envMap: env, envMapIntensity: 1.5 });
-  var steelDark = new THREE.MeshStandardMaterial({ color: 0xb4babd, metalness: 0.85, roughness: 0.38, envMap: env, envMapIntensity: 1.3 });
-  var tile = new THREE.MeshStandardMaterial({ color: 0x15181a, metalness: 0.1, roughness: 0.85, envMap: env, envMapIntensity: 0.25 });
-  var seam = new THREE.MeshStandardMaterial({ color: 0x6d7376, metalness: 0.9, roughness: 0.5, envMap: env });
-  var engineM = new THREE.MeshStandardMaterial({ color: 0x3a3f42, metalness: 0.8, roughness: 0.45, envMap: env, side: THREE.DoubleSide });
-  /* booster */
-  var booster = new THREE.Mesh(new THREE.CylinderGeometry(R, R, BH, 48, 1), steel);
-  booster.position.y = BH / 2; grp.add(booster);
-  for (i = 1; i < 12; i++) {
-    var ring = new THREE.Mesh(new THREE.TorusGeometry(R + 0.002, 0.0035, 6, 48), seam);
-    ring.rotation.x = Math.PI / 2; ring.position.y = i * BH / 12; grp.add(ring);
+  var env = rocketEnv(), i, k, mats = [];
+  function M(o) { var m = new THREE.MeshStandardMaterial(o); m.envMap = env; mats.push(m); return m; }
+  var R = 0.22, BH = 2.2, RH = 0.12, SH = 1.3, NH = 0.62, PAD = 0.42;
+  function canvasTex(w, h, draw, rx, ry) { var c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); var tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(rx, ry); return tx; }
+  var brushed = canvasTex(256, 64, function (x, w, h) { var j; x.fillStyle = '#9a9a9a'; x.fillRect(0, 0, w, h); for (j = 0; j < 900; j++) { var g = 120 + ((j * 97) % 100); x.fillStyle = 'rgba(' + g + ',' + g + ',' + g + ',.35)'; x.fillRect((j * 131) % w, 0, 1, h); } for (j = 0; j < 40; j++) { x.fillStyle = 'rgba(60,60,60,.18)'; x.fillRect((j * 389) % w, (j * 53) % h, 18, 2); } }, 3, 6);
+  var hex = canvasTex(128, 128, function (x, w, h) { var r = 9, rw, rh, cx, cy, j; x.fillStyle = '#1b1e20'; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(0,0,0,.9)'; x.lineWidth = 1.6;
+    for (rh = 0; rh < 10; rh++) { for (rw = 0; rw < 9; rw++) { cx = rw * r * 1.75 + (rh % 2) * r * 0.875; cy = rh * r * 1.5; x.beginPath(); for (j = 0; j < 6; j++) { var an = Math.PI / 3 * j + Math.PI / 6; x.lineTo(cx + Math.cos(an) * r, cy + Math.sin(an) * r); } x.closePath(); x.fillStyle = 'rgb(' + (24 + (rw * rh) % 9) + ',' + (27 + (rw * rh) % 9) + ',' + (29 + (rw * rh) % 9) + ')'; x.fill(); x.stroke(); } } }, 6, 10);
+  var steel = M({ color: 0xe4e8ea, metalness: 0.88, roughness: 0.3, roughnessMap: brushed, bumpMap: brushed, bumpScale: 0.002, envMapIntensity: 1.55 });
+  var steelDark = M({ color: 0xb4babd, metalness: 0.85, roughness: 0.38, envMapIntensity: 1.3 });
+  var tile = M({ color: 0xffffff, map: hex, metalness: 0.05, roughness: 0.82, bumpMap: hex, bumpScale: 0.004, envMapIntensity: 0.3 });
+  var seam = M({ color: 0x6d7376, metalness: 0.9, roughness: 0.5 });
+  var engineM = M({ color: 0x3a3f42, metalness: 0.8, roughness: 0.45, side: THREE.DoubleSide });
+  var padM = new THREE.MeshStandardMaterial({ color: 0x5b6266, metalness: 0.7, roughness: 0.55, envMap: env });
+  var towerM = new THREE.MeshStandardMaterial({ color: 0x3d4447, metalness: 0.6, roughness: 0.6, envMap: env });
+  function add(p, mesh, x, y, z) { mesh.position.set(x || 0, y || 0, z || 0); p.add(mesh); return mesh; }
+  function soft(stops) {
+    var c = document.createElement('canvas'); c.width = 64; c.height = 64;
+    var x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32), j;
+    for (j = 0; j < stops.length; j++) { g.addColorStop(stops[j][0], stops[j][1]); }
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
   }
-  /* chines (long side fairings) */
-  for (k = 0; k < 2; k++) {
-    var ch = new THREE.Mesh(new THREE.BoxGeometry(0.035, BH * 0.7, 0.03), steelDark);
-    var a = k * Math.PI + 0.3; ch.position.set(Math.cos(a) * (R + 0.012), BH * 0.42, Math.sin(a) * (R + 0.012)); ch.rotation.y = -a; grp.add(ch);
-  }
-  /* grid fins near the booster top */
-  for (k = 0; k < 4; k++) {
-    var fin = new THREE.Group(), fa = k * Math.PI / 2 + Math.PI / 4;
-    var frame = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.02), steelDark); fin.add(frame);
-    for (i = -2; i <= 2; i++) { var bar = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.115, 0.024), seam); bar.position.x = i * 0.035; bar.rotation.z = 0.7; fin.add(bar); }
-    fin.position.set(Math.cos(fa) * (R + 0.1), BH - 0.16, Math.sin(fa) * (R + 0.1)); fin.rotation.y = -fa + Math.PI / 2;
-    grp.add(fin);
-  }
-  /* engine section: skirt plus a ring of engine bells */
-  var skirt = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 1.04, 0.1, 48, 1, true), steelDark);
-  skirt.position.y = 0.05; grp.add(skirt);
-  var bells = [], bellG = new THREE.CylinderGeometry(0.018, 0.034, 0.07, 18, 1, true);
-  var rings = [[0, 1], [0.07, 6], [0.15, 12]];
-  for (i = 0; i < rings.length; i++) { for (k = 0; k < rings[i][1]; k++) {
-    var ba = k / rings[i][1] * Math.PI * 2, b = new THREE.Mesh(bellG, engineM);
-    b.position.set(Math.cos(ba) * rings[i][0], -0.03, Math.sin(ba) * rings[i][0]); grp.add(b); bells.push(b);
-  } }
-  /* hot staging ring with vents */
-  var hsr = new THREE.Mesh(new THREE.CylinderGeometry(R, R, RH, 48, 1, true), steelDark);
-  hsr.position.y = BH + RH / 2; grp.add(hsr);
-  for (k = 0; k < 16; k++) {
-    var va = k / 16 * Math.PI * 2, vent = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.07, 0.01), tile);
-    vent.position.set(Math.cos(va) * (R + 0.004), BH + RH / 2, Math.sin(va) * (R + 0.004)); vent.rotation.y = -va + Math.PI / 2; grp.add(vent);
-  }
-  /* upper stage: steel body, black heat shield on one side, ogive nose, flaps */
-  var y0 = BH + RH;
-  var ship = new THREE.Mesh(new THREE.CylinderGeometry(R, R, SH, 48, 1), steel);
-  ship.position.y = y0 + SH / 2; grp.add(ship);
-  for (i = 1; i < 7; i++) {
-    var r2 = new THREE.Mesh(new THREE.TorusGeometry(R + 0.002, 0.003, 6, 48), seam);
-    r2.rotation.x = Math.PI / 2; r2.position.y = y0 + i * SH / 7; grp.add(r2);
-  }
-  var shield = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.006, R + 0.006, SH, 40, 1, true, Math.PI / 2, Math.PI), tile);
-  shield.position.y = y0 + SH / 2; grp.add(shield);
-  var np = [], NH = 0.62, q;
-  for (q = 0; q <= 24; q++) { var tt = q / 24; np.push(new THREE.Vector2(R * Math.sqrt(1 - tt * tt * 0.985), tt * NH)); }
-  var nose = new THREE.Mesh(new THREE.LatheGeometry(np, 48), steel);
-  nose.position.y = y0 + SH; grp.add(nose);
-  var nosePts = [];
-  for (q = 0; q <= 24; q++) { var t2 = q / 24; nosePts.push(new THREE.Vector2((R + 0.006) * Math.sqrt(1 - t2 * t2 * 0.985), t2 * NH)); }
-  var noseShield = new THREE.Mesh(new THREE.LatheGeometry(nosePts, 40, Math.PI / 2, Math.PI), tile);
-  noseShield.position.y = y0 + SH; grp.add(noseShield);
-  function flap(w, h, y, side, top) {
-    var sh = new THREE.Shape();
-    if (top) { sh.moveTo(0, 0); sh.lineTo(w, h * 0.25); sh.lineTo(w * 0.8, h); sh.lineTo(0, h); }
-    else { sh.moveTo(0, 0); sh.lineTo(w, 0); sh.lineTo(w * 0.75, h); sh.lineTo(0, h); }
-    var g = new THREE.ExtrudeGeometry(sh, { depth: 0.012, bevelEnabled: false });
-    var f = new THREE.Group(), steelF = new THREE.Mesh(g, steel), tf = new THREE.Mesh(g, tile);
-    tf.position.z = 0.012; tf.scale.set(1, 1, 0.3);
-    f.add(steelF); f.add(tf);
-    f.position.set(side * (R - 0.01), y, 0); f.scale.x = side;
-    return f;
-  }
-  var fl = [flap(0.16, 0.22, y0 + SH + 0.12, 1, true), flap(0.16, 0.22, y0 + SH + 0.12, -1, true), flap(0.22, 0.34, y0 + 0.06, 1, false), flap(0.22, 0.34, y0 + 0.06, -1, false)];
-  for (i = 0; i < fl.length; i++) { grp.add(fl[i]); }
-  /* exhaust: gradient cones, white-blue core fading into an orange plume */
   function flameTex(stops) {
     var c = document.createElement('canvas'); c.width = 4; c.height = 128;
     var x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 128), j;
     for (j = 0; j < stops.length; j++) { gr.addColorStop(stops[j][0], stops[j][1]); }
-    x.fillStyle = gr; x.fillRect(0, 0, 4, 128);
-    var tx = new THREE.CanvasTexture(c); return tx;
+    x.fillStyle = gr; x.fillRect(0, 0, 4, 128); return new THREE.CanvasTexture(c);
   }
   var coreTex = flameTex([[0, 'rgba(255,255,255,1)'], [0.15, 'rgba(235,245,255,1)'], [0.65, 'rgba(160,200,255,.55)'], [1, 'rgba(255,255,255,0)']]);
   var outTex = flameTex([[0, 'rgba(255,220,150,1)'], [0.15, 'rgba(255,170,80,.9)'], [0.55, 'rgba(255,110,40,.55)'], [1, 'rgba(255,80,20,0)']]);
-  var plume = new THREE.Group(); plume.position.y = -0.07;
-  var core = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.02, 0.8, 28, 1, true), new THREE.MeshBasicMaterial({ map: coreTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-  core.position.y = -0.4;
-  var outer = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.05, 1.5, 28, 1, true), new THREE.MeshBasicMaterial({ map: outTex, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-  outer.position.y = -0.75;
-  var glow = new THREE.PointLight(0xff9a50, 1.6, 3); glow.position.y = -0.3;
-  plume.add(outer); plume.add(core); plume.add(glow); grp.add(plume);
-  /* center the stack on the holder */
-  var total = BH + RH + SH + NH;
-  var inner = new THREE.Group(), kids = grp.children.slice();
-  for (i = 0; i < kids.length; i++) { inner.add(kids[i]); }
-  inner.position.y = -total / 2 + 0.25;
-  var out = new THREE.Group(); out.add(inner);
-  out.userData = { size: total * 0.62, sway: true, swayAmp: 0.6,
-    label: 'Stainless steel heavy-lift rocket, two stages. 3D illustration, not to scale',
+  function plume(w, l) {
+    var p = new THREE.Group();
+    var core = add(p, new THREE.Mesh(new THREE.CylinderGeometry(w * 0.67, w * 0.08, l * 0.55, 24, 1, true), new THREE.MeshBasicMaterial({ map: coreTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })), 0, -l * 0.275, 0);
+    var outer = add(p, new THREE.Mesh(new THREE.CylinderGeometry(w, w * 0.2, l, 24, 1, true), new THREE.MeshBasicMaterial({ map: outTex, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })), 0, -l / 2, 0);
+    p.userData = { core: core, outer: outer };
+    return p;
+  }
+
+  /* ----- booster ----- */
+  var booster = new THREE.Group();
+  add(booster, new THREE.Mesh(new THREE.CylinderGeometry(R, R, BH, 48, 1), steel), 0, BH / 2, 0);
+  for (i = 1; i < 12; i++) { var ring = add(booster, new THREE.Mesh(new THREE.TorusGeometry(R + 0.002, 0.0035, 6, 48), seam), 0, i * BH / 12, 0); ring.rotation.x = Math.PI / 2; }
+  for (k = 0; k < 2; k++) { var ca = k * Math.PI + 0.3, ch = add(booster, new THREE.Mesh(new THREE.BoxGeometry(0.035, BH * 0.7, 0.03), steelDark), Math.cos(ca) * (R + 0.012), BH * 0.42, Math.sin(ca) * (R + 0.012)); ch.rotation.y = -ca; }
+  for (k = 0; k < 4; k++) {
+    var fin = new THREE.Group(), fa = k * Math.PI / 2 + Math.PI / 4;
+    fin.add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.02), steelDark));
+    for (i = -2; i <= 2; i++) { var bar = add(fin, new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.115, 0.024), seam), i * 0.035, 0, 0); bar.rotation.z = 0.7; }
+    fin.position.set(Math.cos(fa) * (R + 0.1), BH - 0.16, Math.sin(fa) * (R + 0.1)); fin.rotation.y = -fa + Math.PI / 2; booster.add(fin);
+  }
+  add(booster, new THREE.Mesh(new THREE.CylinderGeometry(R, R * 1.04, 0.1, 48, 1, true), steelDark), 0, 0.05, 0);
+  var bellG = new THREE.CylinderGeometry(0.018, 0.034, 0.07, 18, 1, true), rings = [[0, 1], [0.07, 6], [0.15, 12]];
+  for (i = 0; i < rings.length; i++) { for (k = 0; k < rings[i][1]; k++) { var ba = k / rings[i][1] * Math.PI * 2; add(booster, new THREE.Mesh(bellG, engineM), Math.cos(ba) * rings[i][0], -0.03, Math.sin(ba) * rings[i][0]); } }
+  add(booster, new THREE.Mesh(new THREE.CylinderGeometry(R, R, RH, 48, 1, true), steelDark), 0, BH + RH / 2, 0);
+  for (k = 0; k < 16; k++) { var va = k / 16 * Math.PI * 2, vent = add(booster, new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.07, 0.01), tile), Math.cos(va) * (R + 0.004), BH + RH / 2, Math.sin(va) * (R + 0.004)); vent.rotation.y = -va + Math.PI / 2; }
+  var bPlume = plume(0.26, 1.5); bPlume.position.y = -0.07; booster.add(bPlume);
+  var glow = new THREE.PointLight(0xff9a50, 0, 3); glow.position.y = -0.35; booster.add(glow);
+
+  /* ----- ship ----- */
+  var ship = new THREE.Group(), y0 = BH + RH;
+  add(ship, new THREE.Mesh(new THREE.CylinderGeometry(R, R, SH, 48, 1), steel), 0, SH / 2, 0);
+  for (i = 1; i < 7; i++) { var r2 = add(ship, new THREE.Mesh(new THREE.TorusGeometry(R + 0.002, 0.003, 6, 48), seam), 0, i * SH / 7, 0); r2.rotation.x = Math.PI / 2; }
+  add(ship, new THREE.Mesh(new THREE.CylinderGeometry(R + 0.006, R + 0.006, SH, 40, 1, true, Math.PI / 2, Math.PI), tile), 0, SH / 2, 0);
+  var np = [], np2 = [], q;
+  for (q = 0; q <= 28; q++) { var tt = q / 28, rr = R * Math.pow(Math.max(0, 1 - tt * tt), 0.62); np.push(new THREE.Vector2(rr, tt * NH)); np2.push(new THREE.Vector2(rr + 0.006 * (1 - tt), tt * NH)); }
+  add(ship, new THREE.Mesh(new THREE.LatheGeometry(np, 48), steel), 0, SH, 0);
+  add(ship, new THREE.Mesh(new THREE.LatheGeometry(np2, 40, Math.PI / 2, Math.PI), tile), 0, SH, 0);
+  function flap(w, h, y, side, top) {
+    var sh = new THREE.Shape();
+    if (top) { sh.moveTo(0, 0); sh.lineTo(w, h * 0.25); sh.lineTo(w * 0.8, h); sh.lineTo(0, h); }
+    else { sh.moveTo(0, 0); sh.lineTo(w, 0); sh.lineTo(w * 0.75, h); sh.lineTo(0, h); }
+    var g = new THREE.ExtrudeGeometry(sh, { depth: 0.014, bevelEnabled: false }), f = new THREE.Group();
+    f.add(new THREE.Mesh(g, steel)); var tf = new THREE.Mesh(g, tile); tf.position.z = -0.01; tf.scale.z = 0.4; f.add(tf);
+    f.position.set(side * (R - 0.01), y, -0.007); f.scale.x = side; return f;
+  }
+  ship.add(flap(0.16, 0.22, SH + 0.12, 1, true)); ship.add(flap(0.16, 0.22, SH + 0.12, -1, true));
+  ship.add(flap(0.22, 0.34, 0.06, 1, false)); ship.add(flap(0.22, 0.34, 0.06, -1, false));
+  for (k = 0; k < 6; k++) { var sa = k / 6 * Math.PI * 2; add(ship, new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.1, 18, 1, true), engineM), Math.cos(sa) * 0.1, -0.05, Math.sin(sa) * 0.1); }
+  var sPlume = plume(0.17, 0.9); sPlume.position.y = -0.1; ship.add(sPlume);
+
+  /* ----- launch mount and tower ----- */
+  var site = new THREE.Group();
+  var ringM = add(site, new THREE.Mesh(new THREE.TorusGeometry(R + 0.07, 0.04, 10, 40), padM), 0, PAD, 0); ringM.rotation.x = Math.PI / 2;
+  for (k = 0; k < 6; k++) { var la = k / 6 * Math.PI * 2 + 0.26; add(site, new THREE.Mesh(new THREE.BoxGeometry(0.06, PAD, 0.06), padM), Math.cos(la) * (R + 0.08), PAD / 2, Math.sin(la) * (R + 0.08)); }
+  add(site, new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.95, 0.04, 48), new THREE.MeshStandardMaterial({ color: 0x2a3033, roughness: 0.9 })), 0, -0.02, 0);
+  var TX = 0.68, TH = 4.15, TW = 0.2, tower = new THREE.Group();
+  for (k = 0; k < 4; k++) { add(tower, new THREE.Mesh(new THREE.BoxGeometry(0.025, TH, 0.025), towerM), (k % 2 ? 1 : -1) * TW / 2, TH / 2, (k < 2 ? 1 : -1) * TW / 2); }
+  for (i = 0; i < 18; i++) {
+    var yy = i * TH / 18 + 0.1;
+    add(tower, new THREE.Mesh(new THREE.BoxGeometry(TW, 0.015, 0.015), towerM), 0, yy, TW / 2);
+    add(tower, new THREE.Mesh(new THREE.BoxGeometry(TW, 0.015, 0.015), towerM), 0, yy, -TW / 2);
+    var xb = add(tower, new THREE.Mesh(new THREE.BoxGeometry(0.012, TH / 18 * 1.35, 0.012), towerM), 0, yy + TH / 36, TW / 2); xb.rotation.z = 0.78;
+  }
+  var arms = [];
+  for (k = -1; k <= 1; k += 2) { var arm = add(tower, new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.05, 0.05), towerM), -0.31, 3.35, k * 0.11); arm.rotation.y = k * 0.5; arms.push(arm); }
+  tower.position.x = TX; site.add(tower);
+
+  /* ----- smoke and flash ----- */
+  var smokeTex = soft([[0, 'rgba(255,255,255,.95)'], [0.45, 'rgba(235,240,242,.5)'], [1, 'rgba(235,240,242,0)']]);
+  var puffs = [], N = 46;
+  for (i = 0; i < N; i++) {
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, color: 0xdde4e6, transparent: true, opacity: 0, depthWrite: false }));
+    sp.userData = { a: i / N * Math.PI * 2 + Math.sin(i * 7.3) * 0.4, v: 0.35 + ((i * 37) % 10) / 22, d: ((i * 53) % 17) / 17 * 1.4, up: 0.05 + ((i * 29) % 7) / 40 };
+    site.add(sp); puffs.push(sp);
+  }
+  var flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft([[0, 'rgba(255,240,200,1)'], [0.4, 'rgba(255,150,60,.6)'], [1, 'rgba(255,120,40,0)']]), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  site.add(flash);
+
+  var stackBase = PAD + 0.07;
+  booster.position.y = stackBase; site.add(booster); site.add(ship);
+  var root = new THREE.Group(), inner = new THREE.Group();
+  inner.add(site); inner.position.y = -2.35; root.add(inner);
+  for (i = 0; i < mats.length; i++) { mats[i].transparent = true; }
+
+  function setFlame(p, k2, t) {
+    p.visible = k2 > 0.01;
+    var f1 = 1 + Math.sin(t * 31) * 0.06 + Math.sin(t * 17) * 0.05;
+    p.userData.core.scale.set(k2, k2 * f1, k2);
+    p.userData.outer.scale.set(k2 * (1 + Math.sin(t * 23) * 0.04), k2 * f1 * (1 + Math.sin(t * 7) * 0.05), k2);
+    p.userData.outer.material.opacity = 0.72 + Math.sin(t * 19) * 0.08;
+  }
+  var CYCLE = 17, startT = null;
+  root.userData = { size: 3.9, sway: true, swayAmp: 0.45,
+    label: 'Heavy-lift rocket launch: ignition, liftoff and stage separation. 3D illustration, not to scale',
     tick: function (t) {
-      var f1 = 1 + Math.sin(t * 31) * 0.06 + Math.sin(t * 17) * 0.05;
-      core.scale.set(1, f1, 1); outer.scale.set(1 + Math.sin(t * 23) * 0.04, f1 * (1 + Math.sin(t * 7) * 0.05), 1);
-      outer.material.opacity = 0.72 + Math.sin(t * 19) * 0.08;
-      glow.intensity = 1.4 + Math.sin(t * 27) * 0.3;
+      if (startT === null) { startT = t; }
+      var c = (t - startT) % CYCLE, lift = 0, fl = 0, sFl = 0, sep = 0, op = 1, j;
+      if (c < 2.5) { fl = 0; }
+      else if (c < 4) { fl = (c - 2.5) / 1.5; }
+      else { fl = 1; lift = 0.042 * Math.pow(c - 4, 2); }
+      if (c > 10.2) { sep = c - 10.2; }
+      if (c > 13.2) { op = Math.max(0, 1 - (c - 13.2) / 1.2); }
+      if (c > 15.2) { op = Math.min(1, (c - 15.2) / 1.2); lift = 0; sep = 0; fl = 0; }
+      for (j = 0; j < mats.length; j++) { mats[j].opacity = op; }
+      var by = stackBase + lift, sy = by + y0;
+      booster.position.y = by + sep * 0.25 - sep * sep * 0.09;
+      booster.position.x = sep * 0.1;
+      booster.rotation.z = sep > 0 ? Math.min(1.3, sep * 0.5) : 0;
+      ship.position.set(0, sy + sep * 0.6 + sep * sep * 0.14, 0);
+      setFlame(bPlume, sep > 0 ? Math.max(0, fl * (1 - sep * 2)) : fl, t);
+      /* near the ground the plume hits the pad and spreads instead of passing through it */
+      if (sep === 0) { bPlume.scale.y = Math.max(0.12, Math.min(1, (stackBase + lift - 0.05) / 1.5)); } else { bPlume.scale.y = 1; }
+      sFl = sep > 0.15 ? Math.min(1, (sep - 0.15) * 3) * (op) : 0;
+      setFlame(sPlume, sFl, t + 1.7);
+      glow.intensity = (fl * 1.5 + Math.sin(t * 27) * 0.25 * fl) * op;
+      /* staging flash at the ring */
+      var fx = c - 10.2;
+      flash.material.opacity = fx > 0 && fx < 0.6 ? (1 - fx / 0.6) : 0;
+      flash.position.set(0, stackBase + lift + y0, 0); flash.scale.setScalar(0.4 + Math.max(0, fx) * 1.8);
+      /* smoke: billows out from the mount after ignition, then thins */
+      for (j = 0; j < puffs.length; j++) {
+        var u = puffs[j].userData, age = c - 2.6 - u.d;
+        if (age < 0 || c > 15.2) { puffs[j].material.opacity = 0; continue; }
+        var dist = 0.25 + u.v * Math.sqrt(age) * 0.75;
+        puffs[j].position.set(Math.cos(u.a) * dist, 0.12 + u.up * age, Math.sin(u.a) * dist);
+        var s2 = 0.25 + Math.sqrt(age) * 0.45; puffs[j].scale.set(s2, s2, 1);
+        puffs[j].material.opacity = Math.min(0.75, age * 1.5) * Math.max(0, 1 - age / 11);
+        var warm = Math.max(0, 1 - age / 2.5) * fl; puffs[j].material.color.setRGB(0.87 + warm * 0.13, 0.89 - warm * 0.25, 0.9 - warm * 0.45);
+      }
+      /* chopstick arms swing open before liftoff */
+      var open = Math.min(1, Math.max(0, (c - 1) / 1.5)) * (c < 15.2 ? 1 : 0);
+      arms[0].rotation.y = -0.5 - open * 0.7; arms[1].rotation.y = 0.5 + open * 0.7;
     } };
-  return out;
+  return root;
 }
 function stlModel(buf, name) {
   var geo = new THREE.STLLoader().parse(buf);
