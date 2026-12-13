@@ -21,6 +21,10 @@ Keys on a laptop: 1 heart, 2 DR GPT™ logo, 3 Harvey portrait, 4 DNA, 5 molecul
 - `index.html` forwards to the page on harveycastromd.com.
 - `v1.html`, `v2.html`, `v3.html` are archived standalone builds.
 
+## What changed in v3.9
+
+- Booster catch: after stage separation the upper stage flies on, the booster flips, burns back toward the pad, turns upright, lights its engines for landing and the tower arms swing shut to catch it. The full flight lasts 26 seconds, and the stage loop now gives the rocket its whole flight.
+
 ## What changed in v3.8
 
 - The rocket launch is the opening scene. The model menu now lists each group best first: Science and AI (rocket launch first), Meet Harvey (3D scan first), Medicine (hologram heart first). Stage loop starts with the rocket, then Harvey's 3D scan.

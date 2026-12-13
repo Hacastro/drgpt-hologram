@@ -545,7 +545,13 @@ function rocketModel() {
     var xb = add(tower, new THREE.Mesh(new THREE.BoxGeometry(0.012, TH / 18 * 1.35, 0.012), towerM), 0, yy + TH / 36, TW / 2); xb.rotation.z = 0.78;
   }
   var arms = [];
-  for (k = -1; k <= 1; k += 2) { var arm = add(tower, new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.05, 0.05), towerM), -0.31, 3.35, k * 0.11); arm.rotation.y = k * 0.5; arms.push(arm); }
+  var CATCH_Y = 3.35;
+  for (k = -1; k <= 1; k += 2) {
+    var piv = new THREE.Group(); piv.position.set(-TW / 2, CATCH_Y, k * 0.11);
+    add(piv, new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.09, 0.07), padM), -0.38, 0, 0);
+    add(piv, new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 0.06), padM), -0.7, 0.045, -k * 0.02);  /* catch pin pad */
+    piv.userData.side = k; tower.add(piv); arms.push(piv);
+  }
   tower.position.x = TX; site.add(tower);
 
   /* ----- smoke and flash ----- */
@@ -560,7 +566,8 @@ function rocketModel() {
   site.add(flash);
 
   var stackBase = PAD + 0.07;
-  booster.position.y = stackBase; site.add(booster); site.add(ship);
+  var HB = BH + RH, bp = new THREE.Group(); booster.position.y = -HB / 2; bp.add(booster);
+  bp.position.y = stackBase + HB / 2; site.add(bp); site.add(ship);
   var root = new THREE.Group(), inner = new THREE.Group();
   inner.add(site); inner.position.y = -2.35; root.add(inner);
   for (i = 0; i < mats.length; i++) { mats[i].transparent = true; }
@@ -572,47 +579,53 @@ function rocketModel() {
     p.userData.outer.scale.set(k2 * (1 + Math.sin(t * 23) * 0.04), k2 * f1 * (1 + Math.sin(t * 7) * 0.05), k2);
     p.userData.outer.material.opacity = 0.72 + Math.sin(t * 19) * 0.08;
   }
-  var CYCLE = 17, startT = null;
-  root.userData = { size: 3.9, sway: true, swayAmp: 0.45,
-    label: 'Heavy-lift rocket launch: ignition, liftoff and stage separation. 3D illustration, not to scale',
+  function sm(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
+  var CYCLE = 26, startT = null, SEP = 10.2, CATCH = 19.8;
+  var bySep = stackBase + 0.042 * Math.pow(SEP - 4, 2);
+  var byCatch = CATCH_Y + 0.07 - (BH - 0.16);
+  root.userData = { size: 3.9, sway: true, swayAmp: 0.45, loopSecs: CYCLE,
+    label: 'Rocket launch and booster catch: liftoff, stage separation, the booster flies back and the tower arms catch it. 3D illustration, not to scale',
     tick: function (t) {
       if (startT === null) { startT = t; }
-      var c = (t - startT) % CYCLE, lift = 0, fl = 0, sFl = 0, sep = 0, op = 1, j;
-      if (c < 2.5) { fl = 0; }
-      else if (c < 4) { fl = (c - 2.5) / 1.5; }
-      else { fl = 1; lift = 0.042 * Math.pow(c - 4, 2); }
-      if (c > 10.2) { sep = c - 10.2; }
-      if (c > 13.2) { op = Math.max(0, 1 - (c - 13.2) / 1.2); }
-      if (c > 15.2) { op = Math.min(1, (c - 15.2) / 1.2); lift = 0; sep = 0; fl = 0; }
-      for (j = 0; j < mats.length; j++) { mats[j].opacity = op; }
-      var by = stackBase + lift, sy = by + y0;
-      booster.position.y = by + sep * 0.25 - sep * sep * 0.09;
-      booster.position.x = sep * 0.1;
-      booster.rotation.z = sep > 0 ? Math.min(1.3, sep * 0.5) : 0;
-      ship.position.set(0, sy + sep * 0.6 + sep * sep * 0.14, 0);
-      setFlame(bPlume, sep > 0 ? Math.max(0, fl * (1 - sep * 2)) : fl, t);
-      /* near the ground the plume hits the pad and spreads instead of passing through it */
-      if (sep === 0) { bPlume.scale.y = Math.max(0.12, Math.min(1, (stackBase + lift - 0.05) / 1.5)); } else { bPlume.scale.y = 1; }
-      sFl = sep > 0.15 ? Math.min(1, (sep - 0.15) * 3) * (op) : 0;
-      setFlame(sPlume, sFl, t + 1.7);
-      glow.intensity = (fl * 1.5 + Math.sin(t * 27) * 0.25 * fl) * op;
-      /* staging flash at the ring */
-      var fx = c - 10.2;
-      flash.material.opacity = fx > 0 && fx < 0.6 ? (1 - fx / 0.6) : 0;
-      flash.position.set(0, stackBase + lift + y0, 0); flash.scale.setScalar(0.4 + Math.max(0, fx) * 1.8);
-      /* smoke: billows out from the mount after ignition, then thins */
-      for (j = 0; j < puffs.length; j++) {
-        var u = puffs[j].userData, age = c - 2.6 - u.d;
-        if (age < 0 || c > 15.2) { puffs[j].material.opacity = 0; continue; }
-        var dist = 0.25 + u.v * Math.sqrt(age) * 0.75;
-        puffs[j].position.set(Math.cos(u.a) * dist, 0.12 + u.up * age, Math.sin(u.a) * dist);
-        var s2 = 0.25 + Math.sqrt(age) * 0.45; puffs[j].scale.set(s2, s2, 1);
-        puffs[j].material.opacity = Math.min(0.75, age * 1.5) * Math.max(0, 1 - age / 11);
-        var warm = Math.max(0, 1 - age / 2.5) * fl; puffs[j].material.color.setRGB(0.87 + warm * 0.13, 0.89 - warm * 0.25, 0.9 - warm * 0.45);
+      var c = (t - startT) % CYCLE, by = stackBase, bx = 0, rz = 0, fl = 0, op = 1, j, s2;
+      var sep = c > SEP ? c - SEP : 0;
+      /* ignition and ascent */
+      if (c >= 2.5 && c < 4) { fl = (c - 2.5) / 1.5; }
+      if (c >= 4 && c < SEP) { fl = 1; by = stackBase + 0.042 * Math.pow(c - 4, 2); }
+      /* booster: coast and flip, boostback, flip upright, fall back, landing burn, caught */
+      if (c >= SEP) {
+        if (c < 12.4) { var u = (c - SEP) / 2.2; by = bySep + 0.5 * sm(u); bx = 0.35 * sm(u); rz = Math.PI * sm((c - SEP) / 2.0); fl = c < 10.5 ? 1 - (c - SEP) / 0.3 : (c > 11.2 ? 0.75 : 0); }
+        else if (c < 14) { by = bySep + 0.5; bx = 0.35; rz = Math.PI + Math.PI * sm((c - 12.4) / 1.6); fl = 0; }
+        else if (c < CATCH) { var d = sm((c - 14) / (CATCH - 14)); by = bySep + 0.5 + (byCatch - bySep - 0.5) * d; bx = 0.35 * (1 - d); rz = 0; fl = c > 16.6 ? Math.min(1, (c - 16.6) / 0.5) * (1 - Math.max(0, (c - CATCH + 0.35) / 0.35)) : 0; }
+        else { by = byCatch; bx = 0; rz = 0; fl = 0; }
       }
-      /* chopstick arms swing open before liftoff */
-      var open = Math.min(1, Math.max(0, (c - 1) / 1.5)) * (c < 15.2 ? 1 : 0);
-      arms[0].rotation.y = -0.5 - open * 0.7; arms[1].rotation.y = 0.5 + open * 0.7;
+      if (c > 23) { op = Math.max(0, 1 - (c - 23) / 1.2); }
+      if (c > 24.4) { op = Math.min(1, (c - 24.4) / 1.2); by = stackBase; bx = 0; rz = 0; fl = 0; sep = 0; }
+      for (j = 0; j < mats.length; j++) { mats[j].opacity = op; }
+      bp.position.set(bx, by + HB / 2, 0); bp.rotation.z = rz;
+      /* ship: rides on the booster, then flies on and leaves the frame */
+      if (sep > 0 && c <= 24.4) { ship.position.set(0, bySep + y0 + sep * 0.6 + sep * sep * 0.14, 0); ship.visible = sep < 7; }
+      else { ship.position.set(bx, by + y0, 0); ship.visible = true; }
+      setFlame(bPlume, Math.max(0, fl) * (c > 24.4 ? 0 : 1), t);
+      bPlume.scale.y = (sep === 0) ? Math.max(0.12, Math.min(1, (by - 0.05) / 1.5)) : (c > 16 ? 0.55 : 0.8);
+      setFlame(sPlume, sep > 0.15 && c <= 24.4 ? Math.min(1, (sep - 0.15) * 3) : 0, t + 1.7);
+      glow.intensity = (Math.max(0, fl) * 1.5 + Math.sin(t * 27) * 0.25 * Math.max(0, fl)) * op;
+      var fx = c - SEP;
+      flash.material.opacity = fx > 0 && fx < 0.6 ? (1 - fx / 0.6) : 0;
+      flash.position.set(0, bySep + y0, 0); flash.scale.setScalar(0.4 + Math.max(0, fx) * 1.8);
+      for (j = 0; j < puffs.length; j++) {
+        var uu = puffs[j].userData, age = c - 2.6 - uu.d;
+        if (age < 0 || c > 24.4) { puffs[j].material.opacity = 0; continue; }
+        var dist = 0.25 + uu.v * Math.sqrt(age) * 0.75;
+        puffs[j].position.set(Math.cos(uu.a) * dist, 0.12 + uu.up * age, Math.sin(uu.a) * dist);
+        s2 = 0.25 + Math.sqrt(age) * 0.45; puffs[j].scale.set(s2, s2, 1);
+        puffs[j].material.opacity = Math.min(0.75, age * 1.5) * Math.max(0, 1 - age / 11);
+        var warm = Math.max(0, 1 - age / 2.5) * (c < SEP ? fl : 0); puffs[j].material.color.setRGB(0.87 + warm * 0.13, 0.89 - warm * 0.25, 0.9 - warm * 0.45);
+      }
+      /* chopstick arms: open for launch, swing shut to catch the booster */
+      var close = c > CATCH - 0.6 && c <= 24.4 ? sm((c - CATCH + 0.6) / 0.8) : 0;
+      var ang = 1.1 - close * 0.9;
+      arms[0].rotation.y = arms[0].userData.side * ang; arms[1].rotation.y = arms[1].userData.side * ang;
     } };
   return root;
 }
@@ -1354,9 +1367,11 @@ function startLoop() {
   loopI = Math.max(0, LOOP.indexOf(S.model));
   hideUI(true);
   toast('Stage loop on. A new model every 12 seconds. Double-tap to stop.', 3400);
-  loopTimer = setInterval(function () { loopI = (loopI + 1) % LOOP.length; pickModel(LOOP[loopI]); }, 12000);
+  function nextIn() { return (current && current.userData.loopSecs ? current.userData.loopSecs : 12) * 1000; }
+  function step() { loopI = (loopI + 1) % LOOP.length; pickModel(LOOP[loopI]); loopTimer = setTimeout(step, nextIn()); }
+  loopTimer = setTimeout(step, nextIn());
 }
-function stopLoop() { if (loopTimer) { clearInterval(loopTimer); loopTimer = null; toast('Stage loop stopped'); } }
+function stopLoop() { if (loopTimer) { clearTimeout(loopTimer); loopTimer = null; toast('Stage loop stopped'); } }
 $('sLoop').addEventListener('click', startLoop);
 $('sShare').addEventListener('click', function () {
   var url = 'https://www.harveycastromd.com/tools/hologram';
