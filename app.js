@@ -1906,8 +1906,16 @@ frame();
   var tries = 0;
   function moveCb() {
     var el = document.getElementById('hc-analytics-choice');
-    if (el) { el.style.bottom = 'auto'; el.style.top = 'calc(env(safe-area-inset-top, 0px) + 12px)'; el.style.left = '12px'; el.style.right = '12px'; el.style.margin = '0 auto'; return; }
+    if (el) { el.style.setProperty('bottom', 'auto', 'important'); el.style.setProperty('height', 'auto', 'important'); el.style.setProperty('top', 'calc(env(safe-area-inset-top, 0px) + 12px)', 'important'); el.style.setProperty('margin', '0 auto', 'important'); keepClear(); return; }
     if (++tries < 40) { setTimeout(moveCb, 250); }
+  }
+  function keepClear() {
+    var el = document.getElementById('hc-analytics-choice'), fab = document.getElementById('shareFab'), rk = document.getElementById('rk');
+    var on = el && document.body.contains(el) && el.getBoundingClientRect().height > 0 && getComputedStyle(el).display !== 'none';
+    var y = on ? Math.round(el.getBoundingClientRect().bottom + 10) : 0;
+    if (fab) { if (on) { fab.style.setProperty('top', y + 'px', 'important'); } else { fab.style.removeProperty('top'); } }
+    if (rk) { if (on) { rk.style.setProperty('top', (y + 52) + 'px', 'important'); } else { rk.style.removeProperty('top'); } }
+    if (on) { setTimeout(keepClear, 400); }
   }
   moveCb();
 })();
