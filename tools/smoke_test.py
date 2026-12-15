@@ -7,7 +7,7 @@ Needs: pip install playwright && playwright install chromium
 import sys
 from playwright.sync_api import sync_playwright
 
-SCENES = ['rocket', 'harvey', 'holoheart', 'neural', 'virus', 'earth', 'cells', 'dna',
+SCENES = ['rocket', 'poker', 'hands', 'harvey', 'holoheart', 'neural', 'virus', 'earth', 'cells', 'dna',
           'body', 'logo', 'atom', 'mol', 'heart', 'pills', 'portrait']
 url = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8822/test_page.html'
 with sync_playwright() as p:
