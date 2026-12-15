@@ -94,3 +94,4 @@ https://www.harveycastromd.com · /HarveyCastroMD
 - New scene: Royal flush, the best hand in poker. Original card art drawn in code (hearts, A K Q J 10, DR GPT card back), deals face down, flips into a fanned hand at different depths, light sweep, ROYAL FLUSH label, chips on a felt table. 14-second loop. Second in the strip and the stage loop. Link: ?scene=poker
 - v4.3: new scene "Poker hands ranked 1 to 10": all ten hands as a 3D ladder, best in front, a highlight walks down from royal flush to high card. Link: ?scene=hands
 - v4.4: premium card faces for both poker scenes: serif corner indices both ends, drawn suit shapes, standard pip layouts, double-ended gold-framed court cards with crown and monogram, gilded edges, gold border on the DR GPT back.
+- v4.5: on the hologram page the cookie choice shows at the top, so it no longer covers the start buttons, scene row or Share sheet.

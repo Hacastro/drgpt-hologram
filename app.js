@@ -1,4 +1,4 @@
-/* DR GPT Hologram v4.4. ES5. (c) 2026 Harvey Castro, MD, MBA. All rights reserved. */
+/* DR GPT Hologram v4.5. ES5. (c) 2026 Harvey Castro, MD, MBA. All rights reserved. */
 (function () {
 'use strict';
 /* DR GPT Hologram v2. ES5 only. Original code for DR GPT Labs. */
@@ -1900,5 +1900,15 @@ frame();
     q.innerHTML = '<img alt="QR code: scan with your phone to open the DR GPT Hologram" src="' + APP_BASE + 'share_qr.png"><p><b>Best on a phone.</b> Scan with your phone camera to open it there, or start below with your laptop camera.</p>';
     top.parentNode.insertBefore(q, top);
   }
+})();
+/* v4.5: on this page, show the site's cookie choice at the top so it does not cover the start buttons. The choice itself is unchanged. */
+(function () {
+  var tries = 0;
+  function moveCb() {
+    var el = document.getElementById('hc-analytics-choice');
+    if (el) { el.style.bottom = 'auto'; el.style.top = 'calc(env(safe-area-inset-top, 0px) + 12px)'; el.style.left = '12px'; el.style.right = '12px'; el.style.margin = '0 auto'; return; }
+    if (++tries < 40) { setTimeout(moveCb, 250); }
+  }
+  moveCb();
 })();
 })();
