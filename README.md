@@ -99,5 +99,10 @@ https://www.harveycastromd.com · /HarveyCastroMD
 ## Living AI face (added Dec 2026)
 
 The "AI face" scene uses Google's GNM Head model (https://github.com/google/GNM), Apache License 2.0, copyright Google.
-It is the model's average face, not a real person. `gnm_head_holo.glb` was exported from GNM Head v4 with expression morph targets
+It is the model's average face, not a real person. `gnm_head_holo_v3.glb` was exported from GNM Head v4 with expression morph targets
 (happy, smile wide, surprise, winks, sad, pucker, squint, blink); the head and eyes turn toward the viewer's tracked eye.
+
+
+## The AI face speaks (2026-12-21)
+
+`face-voice.js` plays two cached recordings (English, Spanish) of an AI version of Harvey Castro's voice and moves the face's mouth from the recording's own letter timings. `tools_face/` holds the model builder and the track maker. The face is Google's GNM Head model (Apache 2.0), not a real person.

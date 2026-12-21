@@ -1,4 +1,4 @@
-/* DR GPT(TM) hologram feature v1.0, 2026-12-21. ES5.
+/* DR GPT(TM) hologram feature v1.1, 2026-12-21. ES5.
    Homepage band for the Living AI face, plus one Explore menu link on every page. */
 (function () {
   'use strict';
@@ -22,9 +22,9 @@
     var s = document.createElement('section');
     s.id = 'hologram-feature'; s.setAttribute('aria-labelledby', 'hf-t');
     s.innerHTML = '<div class="hf-w"><div><h2 id="hf-t">Meet the AI face that looks back at you</h2>' +
-      '<p>Open my 3D hologram on your phone or laptop. The face turns to follow you, blinks, smiles and changes its mind. No glasses and no app to install.</p>' +
+      '<p>Open my 3D hologram on your phone or laptop. The face turns to follow you, smiles, and introduces itself in English or Spanish. No glasses and no app to install.</p>' +
       '<a class="hf-b" href="' + URL_FACE + '">Open the hologram</a>' +
-      '<p class="hf-n">Works without a camera. Turn on Eyes and it follows where you are. The face is a Google GNM model, not a real person.</p></div>' +
+      '<p class="hf-n">Works without a camera. Turn on Eyes and it follows where you are. The face is a Google GNM model, not a real person. The voice is an AI version of mine.</p></div>' +
       '<a class="hf-m" href="' + URL_FACE + '" tabindex="-1" aria-hidden="true"><img class="hf-i" width="800" height="800" loading="lazy" alt="" src="' + base + 'exports/hologram-ai-face-800_v2.webp"></a></div>';
     before.parentNode.insertBefore(s, before);
   }

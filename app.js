@@ -1047,7 +1047,7 @@ var GNM_BASE = 'https://cdn.jsdelivr.net/gh/Hacastro/drgpt-hologram@a6eb7ec60e3b
 /* v5.0: Living AI face. Google's GNM Head (Apache 2.0), average face, not a real person.
    It looks at you: the head turns toward your tracked eye and the eyes follow you.
    It cycles expressions and blinks on its own. Drawn as teal hologram light. */
-var GNM_FILE = 'gnm_head_holo_v2.glb';
+var GNM_FILE = 'gnm_head_holo_v3.glb';
 var GNM_MOODS = [
   ['Smiling at you', { happy: 1.5 }],
   ['Surprised', { surprise: 1.6 }],
@@ -1119,13 +1119,23 @@ function gnmHeadModel() {
         if (k !== undefined) { m.morphTargetInfluences[k] = v; }
       }
     }
-    var NAMES = ['happy', 'smile_wide', 'surprise', 'wink_left', 'wink_right', 'sad', 'pucker', 'squint', 'blink'];
-    var j;
+    var NAMES = ['happy', 'smile_wide', 'surprise', 'wink_left', 'wink_right', 'sad', 'pucker', 'squint', 'blink', 'open', 'round', 'wide'];
+    var j, talking = false;
     for (j = 0; j < NAMES.length; j++) { w[NAMES[j]] = 0; goalW[NAMES[j]] = 0; }
     grp.userData.tick = function (t, dt) {
       var n, k, lv, ty, tp;
       uni.uTime.value = t;
-      if (t > nextMood) {
+      /* v5.2: face-voice.js supplies the mouth while the face is speaking */
+      var mo = window.DG_FACE ? window.DG_FACE.mouth() : null;
+      if (mo) {
+        if (!talking) { $('hModel').textContent = 'Living AI face: speaking. Google GNM model, not a real person'; }
+        talking = true; nextMood = t + 1.2;
+        for (k in goalW) { goalW[k] = 0; }
+        goalW.happy = 0.35;
+        if (mo.smile) { goalW.happy = 1.3; }
+        if (mo.wow) { goalW.surprise = 1.1; goalW.happy = 0; }
+      } else if (talking) { talking = false; w.open = w.round = w.wide = 0; for (k in goalW) { goalW[k] = 0; } goalW.happy = 0.8; }
+      if (!mo && t > nextMood) {
         mood = (mood + 1) % GNM_MOODS.length;
         nextMood = t + 3.2;
         for (k in goalW) { goalW[k] = 0; }
@@ -1136,7 +1146,8 @@ function gnmHeadModel() {
       if (t > blinkAt) { blinkT = t; blinkAt = t + 2 + Math.random() * 3; }
       var b = blinkT >= 0 ? Math.max(0, 1 - Math.abs((t - blinkT) - 0.09) / 0.09) : 0;
       for (k in w) {
-        w[k] += (goalW[k] - w[k]) * Math.min(1, dt * 5);
+        if (mo && (k === 'open' || k === 'round' || k === 'wide')) { w[k] += (mo[k] * (k === 'open' ? 0.62 : 0.9) - w[k]) * Math.min(1, dt * 26); }
+        else { w[k] += (goalW[k] - w[k]) * Math.min(1, dt * 5); }
         setW(k, k === 'blink' ? Math.min(1.9, w[k] + b * 1.9) : w[k]);
       }
       /* look at the viewer: your tracked eye, or the drifting touch view */
