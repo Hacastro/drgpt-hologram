@@ -95,3 +95,9 @@ https://www.harveycastromd.com · /HarveyCastroMD
 - v4.3: new scene "Poker hands ranked 1 to 10": all ten hands as a 3D ladder, best in front, a highlight walks down from royal flush to high card. Link: ?scene=hands
 - v4.4: premium card faces for both poker scenes: serif corner indices both ends, drawn suit shapes, standard pip layouts, double-ended gold-framed court cards with crown and monogram, gilded edges, gold border on the DR GPT back.
 - v4.5: on the hologram page the cookie choice shows at the top, so it no longer covers the start buttons, scene row or Share sheet.
+
+## Living AI face (added Dec 2026)
+
+The "AI face" scene uses Google's GNM Head model (https://github.com/google/GNM), Apache License 2.0, copyright Google.
+It is the model's average face, not a real person. `gnm_head_holo.glb` was exported from GNM Head v4 with expression morph targets
+(happy, smile wide, surprise, winks, sad, pucker, squint, blink); the head and eyes turn toward the viewer's tracked eye.
