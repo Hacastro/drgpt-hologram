@@ -1043,7 +1043,7 @@ function scanModel(file, label) {
   }
   return grp;
 }
-var GNM_BASE = 'GNM_BASE_PLACEHOLDER';
+var GNM_BASE = 'https://cdn.jsdelivr.net/gh/Hacastro/drgpt-hologram@a6eb7ec60e3b6c812d5ec82beeb1590500f0ded0/';
 /* v5.0: Living AI face. Google's GNM Head (Apache 2.0), average face, not a real person.
    It looks at you: the head turns toward your tracked eye and the eyes follow you.
    It cycles expressions and blinks on its own. Drawn as teal hologram light. */
