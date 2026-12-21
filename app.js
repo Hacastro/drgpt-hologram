@@ -1032,7 +1032,7 @@ function scanModel(file, label) {
     box.getCenter(c); box.getSize(sz);
     obj.position.sub(c);
     grp.add(obj);
-    grp.userData.size = Math.max(sz.x, sz.y) || 1;
+    grp.userData.size = Math.max(sz.x, sz.y) * 0.8 || 1;
     grp.userData.label = label;
     if (current === grp) { $('hModel').textContent = label; placeModel(); }
   }
@@ -1043,38 +1043,43 @@ function scanModel(file, label) {
   }
   return grp;
 }
-var GNM_BASE = 'https://cdn.jsdelivr.net/gh/Hacastro/drgpt-hologram@718f911c5af07a71a707c18007989ef4fdf8542c/';
+var GNM_BASE = 'GNM_BASE_PLACEHOLDER';
 /* v5.0: Living AI face. Google's GNM Head (Apache 2.0), average face, not a real person.
    It looks at you: the head turns toward your tracked eye and the eyes follow you.
    It cycles expressions and blinks on its own. Drawn as teal hologram light. */
-var GNM_FILE = 'gnm_head_holo.glb';
+var GNM_FILE = 'gnm_head_holo_v2.glb';
 var GNM_MOODS = [
   ['Smiling at you', { happy: 1.5 }],
   ['Surprised', { surprise: 1.6 }],
   ['Winking', { wink_left: 1.7, happy: 0.8 }],
   ['Big grin', { smile_wide: 1.6 }],
   ['Blowing a kiss', { pucker: 1.6, wink_right: 1.2 }],
-  ['Thinking it over', { squint: 1.4, sad: 0.6 }],
+  ['Thinking it over', { squint: 0.7, sad: 0.6 }],
   ['A little sad', { sad: 1.7 }],
-  ['Laughing', { smile_wide: 1.4, squint: 1.0 }]
+  ['Laughing', { smile_wide: 1.5, squint: 0.6 }]
 ];
 function gnmHoloMaterial(part, uni) {
-  var base = { skin: 0x5fd3c4, teeth: 0xdff7f2, tongue: 0xff7a68, eye_l: 0xffffff, eye_r: 0xffffff }[part];
+  /* v5.1: solid surface, so eyes and teeth show only through the lids and lips, with light on the edges */
+  var tinted = part === 'skin' || part === 'eye_l' || part === 'eye_r';
   var m = new THREE.MeshStandardMaterial({
-    color: base, roughness: 0.35, metalness: 0.0, transparent: part === 'skin', opacity: part === 'skin' ? 0.9 : 1,
-    emissive: part === 'tongue' ? 0x401410 : 0x0b3a35, vertexColors: part === 'eye_l' || part === 'eye_r'
+    color: { teeth: 0xcfeae6, tongue: 0xb9554a }[part] || 0xffffff,
+    roughness: part === 'skin' ? 0.48 : (tinted ? 0.12 : 0.4), metalness: 0.0,
+    emissive: part === 'skin' ? 0x04231f : 0x000000, vertexColors: tinted, side: THREE.DoubleSide
   });
   if (part === 'skin') {
     m.onBeforeCompile = function (sh) {
       sh.uniforms.uTime = uni.uTime;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHy;')
-        .replace('#include <project_vertex>', '#include <project_vertex>\nvHy = (modelMatrix * vec4(transformed, 1.0)).y;');
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvHy = position.y;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime; varying float vHy;')
         .replace('#include <dithering_fragment>', [
-          'float fres = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.2);',
-          'float scan = 0.93 + 0.07 * sin(vHy * 260.0 - uTime * 3.0);',
-          'gl_FragColor.rgb = (gl_FragColor.rgb + vec3(0.45, 0.98, 0.9) * fres * 1.3 + vec3(1.0, 0.42, 0.32) * fres * 0.25) * scan;',
-          'gl_FragColor.a = clamp(0.55 + fres * 0.6, 0.0, 1.0);',
+          'float fres = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), 2.6);',
+          'float scan = 0.965 + 0.035 * sin(vHy * 1500.0 - uTime * 2.5);',
+          'float sweep = exp(-pow((vHy - (0.02 + mod(uTime * 0.09, 0.55))) * 90.0, 2.0));',
+          'gl_FragColor.rgb = gl_FragColor.rgb * 0.72 * scan + vec3(0.36, 0.95, 0.86) * fres * 0.85 + vec3(0.30, 0.90, 0.82) * sweep * 0.22;',
+          /* the bust dissolves into light at the shoulders */
+          'float edge = smoothstep(0.07, 0.14, vHy);',
+          'if (edge < 0.99 && fract(vHy * 260.0 - uTime * 0.4) > edge) { discard; }',
           '#include <dithering_fragment>'].join('\n'));
     };
   }
@@ -1089,7 +1094,6 @@ function gnmHeadModel() {
     obj.traverse(function (o) {
       if (o.isMesh) {
         o.material = gnmHoloMaterial(o.name, uni);
-        o.renderOrder = o.name === 'skin' ? 2 : 1;
         parts[o.name] = o;
         if (o.morphTargetDictionary) { morphs.push(o); }
       } else if (o.name && !parts[o.name]) { parts[o.name] = o; }
@@ -1146,7 +1150,7 @@ function gnmHeadModel() {
         if (eyeR) { eyeR.rotation.set(pitch * 0.5, yaw * 0.5, 0); }
       }
     };
-    grp.userData.size = Math.max(sz.x, sz.y) || 1;
+    grp.userData.size = Math.max(sz.x, sz.y) * 0.8 || 1;
     grp.userData.label = 'Living AI face. Google GNM model, not a real person';
     if (current === grp) { $('hModel').textContent = grp.userData.label; placeModel(); }
   }
@@ -1222,7 +1226,7 @@ function holoHeartModel() {
     var sparks = new THREE.Points(pg, pm);
     grp.add(sparks);
     grp.userData.tick = function (t) { uni.uTime.value = t; pm.opacity = 0.55 + 0.2 * Math.sin(t * 2.3); };
-    grp.userData.size = Math.max(sz.x, sz.y) || 1;
+    grp.userData.size = Math.max(sz.x, sz.y) * 0.8 || 1;
     grp.userData.label = 'Hologram heart, 72 bpm. AI-made illustration, not to scale';
     if (current === grp) { $('hModel').textContent = grp.userData.label; placeModel(); }
   }
