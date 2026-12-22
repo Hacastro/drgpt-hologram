@@ -1168,7 +1168,7 @@ function gnmHeadModel() {
       if (t > blinkAt) { blinkT = t; blinkAt = t + 2 + Math.random() * 3; }
       var b = blinkT >= 0 ? Math.max(0, 1 - Math.abs((t - blinkT) - 0.09) / 0.09) : 0;
       for (k in w) {
-        if (mo && (k === 'open' || k === 'round' || k === 'wide')) { w[k] += (mo[k] * (k === 'open' ? 0.62 : 0.9) - w[k]) * Math.min(1, dt * 26); }
+        if (mo && (k === 'open' || k === 'round' || k === 'wide')) { w[k] += (mo[k] * (k === 'open' ? 0.36 : 0.62) - w[k]) * Math.min(1, dt * 26); }
         else { w[k] += (goalW[k] - w[k]) * Math.min(1, dt * 5); }
         setW(k, k === 'blink' ? Math.min(1.45, w[k] + b * 1.45) : w[k]);
       }
