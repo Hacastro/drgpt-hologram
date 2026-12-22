@@ -39,6 +39,20 @@
       cap.lang = lang; if (cap.textContent !== s) { cap.textContent = s; }
     }
   }
+  /* Eyes are on by default: the page asks for the camera when it opens. The browser's own Allow
+     question is always the visitor's choice. Turning Eyes off, or saying no, is remembered. */
+  var PREF = 'dg_eyes', autoAsk = false;
+  function getPref() { try { return window.localStorage.getItem(PREF); } catch (e) { return null; } }
+  function setPref(v) { try { window.localStorage.setItem(PREF, v); } catch (e) { return; } }
+  function autoEyes() {
+    var ua = navigator.userAgent || '';
+    if (getPref() === 'off' || tracking() || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { return; }
+    if (/LinkedInApp|FBAN|FBAV|FB_IAB|Instagram|Twitter|MicroMessenger|Line\//i.test(ua)) { return; }
+    function ask() { if (!tracking() && !document.hidden) { autoAsk = true; document.getElementById('iCam').click(); } }
+    if (navigator.permissions && navigator.permissions.query) {
+      navigator.permissions.query({ name: 'camera' }).then(function (p) { if (p.state !== 'denied') { ask(); } }, ask);
+    } else { ask(); }
+  }
   /* one tap eye tracking, right under the face */
   function tracking() { var b = document.getElementById('bTrack'); return !!(b && b.getAttribute('aria-pressed') === 'true'); }
   function paintEyes() {
@@ -72,13 +86,21 @@
     audio = el('audio'); audio.preload = 'none'; audio.id = 'dg-face-audio'; box.appendChild(audio); root.appendChild(box);
     bEn.onclick = function () { start('en'); }; bEs.onclick = function () { start('es'); }; stop.onclick = halt;
     eyes.onclick = function () {
-      msg = '';
+      msg = ''; autoAsk = false;
       if (tracking()) { document.getElementById('bTrack').click(); } else { document.getElementById('iCam').click(); }
       paintEyes();
     };
+    /* remember the visitor's own choice, whichever button they use */
+    document.getElementById('bTrack').addEventListener('click', function () { if (tracking()) { setPref('off'); } }, true);
+    document.getElementById('iCam').addEventListener('click', function (e) { if (e.isTrusted) { autoAsk = false; } setPref('on'); }, true);
+    document.getElementById('iTouch').addEventListener('click', function (e) { if (e.isTrusted) { setPref('off'); } }, true);
+    setTimeout(autoEyes, 1500);
     /* camera messages were written for the welcome panel; repeat them here */
     var src = document.getElementById('msg');
-    if (src && window.MutationObserver) { new MutationObserver(function () { msg = src.textContent; paintEyes(); }).observe(src, { childList: true, characterData: true, subtree: true }); }
+    if (src && window.MutationObserver) { new MutationObserver(function () { msg = src.textContent;
+      if (/^Asking/.test(msg)) { msg = 'Tap Allow so I can look at you. The camera view stays on your device.'; }
+      if (/permission was not given/.test(msg) && autoAsk) { setPref('off'); msg = 'Eyes are off. Drag to look around, or tap Turn on Eyes any time.'; }
+      paintEyes(); }).observe(src, { childList: true, characterData: true, subtree: true }); }
     audio.addEventListener('timeupdate', paint); audio.addEventListener('playing', paint); audio.addEventListener('ended', paint); audio.addEventListener('pause', paint);
     audio.addEventListener('error', function () { note.textContent = lang === 'es' ? 'El audio no se pudo cargar. Int\u00e9ntalo de nuevo.' : 'The audio could not load. Please try again.'; paint(); });
     /* only one voice at a time */
