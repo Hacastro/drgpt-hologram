@@ -11,7 +11,7 @@ var isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 
 function $(id) { return document.getElementById(id); }
 /* the app builds its own screen, so the Webflow page only needs the script tags */
-var SHELL = "<div id=\"drgpt-hologram\">\n<canvas id=\"stage\" aria-label=\"3D hologram view\"></canvas>\n<div id=\"fold\"></div>\n<canvas id=\"cam\" width=\"120\" height=\"90\" aria-label=\"Camera preview with the tracked eye marked. Stays on this device.\"></canvas>\n<div id=\"toast\" role=\"status\" aria-live=\"polite\"></div>\n<div id=\"hud\" aria-live=\"polite\">\n  <span class=\"pill\"><span id=\"dot\"></span><b id=\"hMode\">Touch</b> <span id=\"hEye\"></span></span>\n  <span class=\"pill\" id=\"hModel\">Rocket launch and booster catch. 3D illustration, not to scale</span>\n</div>\n<div id=\"bar\" role=\"toolbar\" aria-label=\"Controls\">\n  <label class=\"pick\"><span class=\"vh\">Model</span>\n    <select id=\"mSel\" aria-label=\"Choose a model\">\n      <optgroup label=\"Science and AI\">\n        <option value=\"rocket\">Rocket launch and catch</option>\n        <option value=\"poker\">Royal flush, best poker hand (new)</option>\n        <option value=\"hands\">Poker hands ranked 1 to 10 (new)</option>\n        <option value=\"neural\">Neural network (AI)</option>\n        <option value=\"earth\">Earth and satellites</option>\n        <option value=\"dna\">DNA double helix</option>\n        <option value=\"atom\">Atom and orbits</option>\n        <option value=\"mol\">Molecule</option>\n      </optgroup>\n      <optgroup label=\"Meet Harvey\">\n        <option value=\"harvey\">Harvey Castro, MD (3D scan)</option>\n        <option value=\"body\">Harvey, full body scan</option>\n        <option value=\"portrait\">Harvey, photo relief</option>\n        <option value=\"logo\">DR GPT™ logo</option>\n      </optgroup>\n      <optgroup label=\"Medicine\">\n        <option value=\"holoheart\">Hologram heart</option>\n        <option value=\"virus\">Virus with spike proteins</option>\n        <option value=\"cells\">Red blood cells flowing</option>\n        <option value=\"heart\">Beating heart</option>\n        <option value=\"pills\">Medication capsules</option>\n      </optgroup>\n      <optgroup label=\"Your own\">\n        <option value=\"photo\">Load a photo…</option>\n        <option value=\"stl\">Load a 3D model (GLB, OBJ, STL)…</option>\n        <option value=\"custom\" hidden>Your file</option>\n      </optgroup>\n    </select>\n  </label>\n  <input id=\"file\" type=\"file\" accept=\".glb,.gltf,.obj,.stl\" hidden>\n  <input id=\"pfile\" type=\"file\" accept=\"image/*\" hidden>\n    <button id=\"bTrack\" class=\"primary\" aria-pressed=\"false\" title=\"Start or stop eye tracking\">Eyes</button>\n  <button id=\"bLayout\" class=\"wide\" aria-pressed=\"false\">Fold mode</button>\n  <button id=\"bSet\" aria-expanded=\"false\" aria-controls=\"set\">Settings</button>\n  <button id=\"bFull\" class=\"wide\">Full screen</button>\n  <button id=\"bHide\" class=\"wide\" title=\"Double-tap the scene to bring the controls back\">Hide</button>\n</div>\n<div id=\"intro\">\n  <div id=\"card\">\n    <span class=\"tag\">Demo</span>\n    <h1>A 3D hologram that floats above your screen</h1>\n    <p>Your phone watches where your eye is and redraws the scene from that exact spot, so the model looks like it stands in real space behind the glass.</p>\n    <p class=\"mv-hint\"><b>Keep moving:</b> lean side to side to look around it.</p>\n    <div class=\"pose\" role=\"group\" aria-label=\"How is your screen set up?\">\n      <button id=\"pFlat\" aria-pressed=\"true\">\n        <svg viewBox=\"0 0 160 90\" aria-hidden=\"true\"><rect x=\"48\" y=\"8\" width=\"64\" height=\"72\" rx=\"8\" fill=\"none\" stroke=\"#7fd6c9\" stroke-width=\"3\"/><circle cx=\"80\" cy=\"15\" r=\"2.5\" fill=\"#7fd6c9\"/><path d=\"M80 58c-10-8-16-13-16-19a7 7 0 0 1 16-3 7 7 0 0 1 16 3c0 6-6 11-16 19z\" fill=\"#ff5a4e\"/><line x1=\"20\" y1=\"84\" x2=\"140\" y2=\"84\" stroke=\"#3b5552\" stroke-width=\"2\"/></svg>\n        <b>Flat screen</b><span>Phone standing up, tablet or laptop</span>\n      </button>\n      <button id=\"pFold\" aria-pressed=\"false\">\n        <svg viewBox=\"0 0 160 90\" aria-hidden=\"true\"><path d=\"M44 80 L60 12\" stroke=\"#7fd6c9\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M44 80 L130 80\" stroke=\"#7fd6c9\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><circle cx=\"58\" cy=\"19\" r=\"2.5\" fill=\"#7fd6c9\"/><path d=\"M92 74c-9-7-14-11-14-16a6 6 0 0 1 14-3 6 6 0 0 1 14 3c0 5-5 9-14 16z\" fill=\"#ff5a4e\"/><ellipse cx=\"92\" cy=\"79\" rx=\"16\" ry=\"2.5\" fill=\"#ff5a4e\" opacity=\".35\"/></svg>\n        <b>Folded like a laptop</b><span>Foldable phone, fold running left to right</span>\n      </button>\n    </div>\n    <ol>\n      <li>Allow the camera, sit centered, about an arm's length away.</li>\n      <li><b>Keep moving.</b> Close one eye and lean slowly side to side, up and down. The 3D only appears while your view changes. Holding still makes it look flat.</li>\n      <li>Optional: for true-to-life size, match a bank card in Settings.</li>\n    </ol>\n    <details class=\"tips\"><summary>Tips for the best 3D</summary>\n      <ul>\n        <li><b>Close one eye.</b> With one eye, your brain stops seeing a flat screen and trusts the motion.</li>\n        <li><b>Prop the phone up</b> at arm's length, centered on your face. Move your head slowly side to side.</li>\n        <li><b>Light your face evenly.</b> Avoid a bright window behind you.</li>\n        <li><b>Turn brightness up and dim the room.</b> The hologram pops on a dark screen.</li>\n        <li><b>Match a bank card once</b> in Settings for true real-world scale.</li>\n        <li><b>Start with the strongest scenes:</b> the rocket launch and catch, Harvey's 3D scan, the hologram heart, neural network, virus.</li>\n      </ul></details>\n    <div class=\"go\">\n      <button id=\"iCam\" class=\"primary\">Start eye tracking</button>\n      <button id=\"iTouch\">Use tilt or touch instead</button>\n    </div>\n    <div id=\"msg\" role=\"status\"></div>\n    <small>Demonstration only. Not a medical device. Camera frames are processed on this device and are never uploaded.</small>\n    <a class=\"cta\" href=\"https://www.harveycastromd.com/speaker\">Want this live at your event? Book Harvey for a stage demo</a>\n    <small>DR GPT™ Labs · <a href=\"https://www.harveycastromd.com\">https://www.harveycastromd.com</a> · /HarveyCastroMD</small>\n  </div>\n</div>\n<div id=\"set\" role=\"dialog\" aria-label=\"Settings\">\n  <div class=\"head\"><h2>Settings</h2><button id=\"sClose\" aria-label=\"Close settings\">Close</button></div>\n  <h3>Present</h3>\n  <div class=\"row\">\n    <button id=\"sHide\">Clean view</button>\n    <button id=\"sLoop\">Stage loop</button>\n  </div>\n  <div class=\"row\">\n    <button id=\"sFull\">Full screen</button>\n    <button id=\"sShare\">Share</button>\n  </div>\n  <div class=\"row\"><button id=\"sRec\">Record a 10-second clip</button></div>\n  <p class=\"note\">Stage loop runs the rocket launch and catch (its full 26-second flight), then Harvey's 3D scan, the hologram heart, neural network, virus, Earth, blood cells, DNA and logo, 12 seconds each. Double-tap to stop.</p>\n  <h3>Best results</h3>\n  <p class=\"note\">Close one eye, keep the phone steady at arm's length and keep your head moving slowly side to side, light your face evenly, screen brightness up. Strongest scenes: the rocket launch and catch, Harvey's 3D scan, the hologram heart, neural network, virus.</p>\n  <h3>Layout</h3>\n  <div class=\"row\" role=\"group\" aria-label=\"Layout\">\n    <button id=\"lFlat\" aria-pressed=\"true\">Flat screen</button>\n    <button id=\"lFold\" aria-pressed=\"false\">Folded</button>\n  </div>\n  <div id=\"foldOpts\">\n    <label for=\"sA\">Fold opening <span id=\"vA\"></span></label>\n    <input id=\"sA\" type=\"range\" min=\"95\" max=\"170\" step=\"1\">\n    <label for=\"sF\">Fold line, from top <span id=\"vF\"></span></label>\n    <input id=\"sF\" type=\"range\" min=\"30\" max=\"70\" step=\"1\">\n    <p class=\"note\">90° is an upright L. Match the angle you see from the side.</p>\n  </div>\n  <h3>Calibrate</h3>\n  <label for=\"sW\">Screen width <span id=\"vW\"></span></label>\n  <input id=\"sW\" type=\"range\" min=\"4\" max=\"60\" step=\"0.1\">\n  <div class=\"row\"><button id=\"bCard\">Match a bank card</button></div>\n  <label for=\"sK\">Distance scale <span id=\"vK\"></span></label>\n  <input id=\"sK\" type=\"range\" min=\"50\" max=\"200\" step=\"5\">\n  <label for=\"sS\">Smoothing <span id=\"vS\"></span></label>\n  <input id=\"sS\" type=\"range\" min=\"0\" max=\"90\" step=\"5\">\n  <div class=\"row\">\n    <button id=\"tFlip\" aria-pressed=\"false\">Flip left/right</button>\n    <button id=\"tEye\">Eye: both</button>\n  </div>\n  <div class=\"row\"><button id=\"tPrev\" aria-pressed=\"true\">Camera preview</button><button id=\"tFace\" aria-pressed=\"false\">Hide my face</button></div>\n  <p class=\"note\">Hide my face keeps eye tracking on and shows only your eye dots. You can also tap the preview itself.</p>\n  <h3>Scene</h3>\n  <label for=\"sD\">Depth behind the glass <span id=\"vD\"></span></label>\n  <input id=\"sD\" type=\"range\" min=\"2\" max=\"40\" step=\"0.5\">\n  <label for=\"sP\">Bring forward <span id=\"vP\"></span></label>\n  <input id=\"sP\" type=\"range\" min=\"0\" max=\"100\" step=\"5\">\n  <div class=\"row\">\n    <button id=\"tRoom\" aria-pressed=\"true\">Room grid</button>\n    <button id=\"tSpin\" aria-pressed=\"true\">Auto spin</button>\n  </div>\n  <div class=\"row\">\n    <button id=\"tTurn\">Turn model 90°</button>\n    <button id=\"tReset\">Reset all</button>\n  </div>\n  <p class=\"note\">Keys: 0 hologram heart, 1 heart, 2 logo, 3 Harvey, 4 DNA, 5 virus, 6 neural, 7 Earth, 8 blood cells, 9 atom. F fold, H clean view, S stage loop, Esc close.</p>\n  <h3>About</h3>\n  <a class=\"cta\" href=\"https://www.harveycastromd.com/speaker\">Book Harvey for a live stage demo</a>\n  <div class=\"row\"><button id=\"sPrivacy\">Analytics preferences</button></div>\n  <p class=\"note\">Demonstration only. Not a medical device. Camera frames stay on this device.</p>\n</div>\n<div id=\"cal\" role=\"dialog\" aria-label=\"Screen calibration\">\n  <div id=\"calBox\">\n    <h2 style=\"margin:0 0 6px\">Match a bank card</h2>\n    <p>Hold any bank card or ID card flat on the screen. Drag the slider until the outline is exactly the card's size.</p>\n    <div id=\"cardShape\"></div>\n    <input id=\"calW\" type=\"range\" min=\"4\" max=\"60\" step=\"0.05\" aria-label=\"Screen width in centimeters\">\n    <p id=\"calV\" style=\"margin-top:6px\"></p>\n    <div class=\"row\"><button id=\"calDone\" class=\"primary\">Done</button></div>\n  </div>\n</div>\n<a id=\"back\" href=\"https://www.harveycastromd.com/dr-gpt-labs\">DR GPT™ Labs</a>\n</div>";
+var SHELL = "<div id=\"drgpt-hologram\">\n<canvas id=\"stage\" aria-label=\"3D hologram view\"></canvas>\n<div id=\"fold\"></div>\n<canvas id=\"cam\" width=\"120\" height=\"90\" aria-label=\"Camera preview with the tracked eye marked. Stays on this device.\"></canvas>\n<div id=\"toast\" role=\"status\" aria-live=\"polite\"></div>\n<div id=\"hud\" aria-live=\"polite\">\n  <span class=\"pill\"><span id=\"dot\"></span><b id=\"hMode\">Touch</b> <span id=\"hEye\"></span></span>\n  <span class=\"pill\" id=\"hModel\">Rocket launch and booster catch. 3D illustration, not to scale</span>\n</div>\n<div id=\"bar\" role=\"toolbar\" aria-label=\"Controls\">\n  <label class=\"pick\"><span class=\"vh\">Model</span>\n    <select id=\"mSel\" aria-label=\"Choose a model\">\n      <optgroup label=\"Science and AI\">\n        <option value=\"face\">AI Harvey Castro, MD, speaks (new)</option>\n        <option value=\"rocket\">Rocket launch and catch</option>\n        <option value=\"poker\">Royal flush, best poker hand (new)</option>\n        <option value=\"hands\">Poker hands ranked 1 to 10 (new)</option>\n        <option value=\"neural\">Neural network (AI)</option>\n        <option value=\"earth\">Earth and satellites</option>\n        <option value=\"dna\">DNA double helix</option>\n        <option value=\"atom\">Atom and orbits</option>\n        <option value=\"mol\">Molecule</option>\n      </optgroup>\n      <optgroup label=\"Meet Harvey\">\n        <option value=\"harvey\">Harvey Castro, MD (3D scan)</option>\n        <option value=\"body\">Harvey, full body scan</option>\n        <option value=\"portrait\">Harvey, photo relief</option>\n        <option value=\"logo\">DR GPT™ logo</option>\n      </optgroup>\n      <optgroup label=\"Medicine\">\n        <option value=\"holoheart\">Hologram heart</option>\n        <option value=\"virus\">Virus with spike proteins</option>\n        <option value=\"cells\">Red blood cells flowing</option>\n        <option value=\"heart\">Beating heart</option>\n        <option value=\"pills\">Medication capsules</option>\n      </optgroup>\n      <optgroup label=\"Your own\">\n        <option value=\"photo\">Load a photo…</option>\n        <option value=\"stl\">Load a 3D model (GLB, OBJ, STL)…</option>\n        <option value=\"custom\" hidden>Your file</option>\n      </optgroup>\n    </select>\n  </label>\n  <input id=\"file\" type=\"file\" accept=\".glb,.gltf,.obj,.stl\" hidden>\n  <input id=\"pfile\" type=\"file\" accept=\"image/*\" hidden>\n    <button id=\"bTrack\" class=\"primary\" aria-pressed=\"false\" title=\"Start or stop eye tracking\">Eyes</button>\n  <button id=\"bLayout\" class=\"wide\" aria-pressed=\"false\">Fold mode</button>\n  <button id=\"bSet\" aria-expanded=\"false\" aria-controls=\"set\">Settings</button>\n  <button id=\"bFull\" class=\"wide\">Full screen</button>\n  <button id=\"bHide\" class=\"wide\" title=\"Double-tap the scene to bring the controls back\">Hide</button>\n</div>\n<div id=\"intro\">\n  <div id=\"card\">\n    <span class=\"tag\">Demo</span>\n    <h1>A 3D hologram that floats above your screen</h1>\n    <p>Your phone watches where your eye is and redraws the scene from that exact spot, so the model looks like it stands in real space behind the glass.</p>\n    <p class=\"mv-hint\"><b>Keep moving:</b> lean side to side to look around it.</p>\n    <div class=\"pose\" role=\"group\" aria-label=\"How is your screen set up?\">\n      <button id=\"pFlat\" aria-pressed=\"true\">\n        <svg viewBox=\"0 0 160 90\" aria-hidden=\"true\"><rect x=\"48\" y=\"8\" width=\"64\" height=\"72\" rx=\"8\" fill=\"none\" stroke=\"#7fd6c9\" stroke-width=\"3\"/><circle cx=\"80\" cy=\"15\" r=\"2.5\" fill=\"#7fd6c9\"/><path d=\"M80 58c-10-8-16-13-16-19a7 7 0 0 1 16-3 7 7 0 0 1 16 3c0 6-6 11-16 19z\" fill=\"#ff5a4e\"/><line x1=\"20\" y1=\"84\" x2=\"140\" y2=\"84\" stroke=\"#3b5552\" stroke-width=\"2\"/></svg>\n        <b>Flat screen</b><span>Phone standing up, tablet or laptop</span>\n      </button>\n      <button id=\"pFold\" aria-pressed=\"false\">\n        <svg viewBox=\"0 0 160 90\" aria-hidden=\"true\"><path d=\"M44 80 L60 12\" stroke=\"#7fd6c9\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M44 80 L130 80\" stroke=\"#7fd6c9\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><circle cx=\"58\" cy=\"19\" r=\"2.5\" fill=\"#7fd6c9\"/><path d=\"M92 74c-9-7-14-11-14-16a6 6 0 0 1 14-3 6 6 0 0 1 14 3c0 5-5 9-14 16z\" fill=\"#ff5a4e\"/><ellipse cx=\"92\" cy=\"79\" rx=\"16\" ry=\"2.5\" fill=\"#ff5a4e\" opacity=\".35\"/></svg>\n        <b>Folded like a laptop</b><span>Foldable phone, fold running left to right</span>\n      </button>\n    </div>\n    <ol>\n      <li>Allow the camera, sit centered, about an arm's length away.</li>\n      <li><b>Keep moving.</b> Close one eye and lean slowly side to side, up and down. The 3D only appears while your view changes. Holding still makes it look flat.</li>\n      <li>Optional: for true-to-life size, match a bank card in Settings.</li>\n    </ol>\n    <details class=\"tips\"><summary>Tips for the best 3D</summary>\n      <ul>\n        <li><b>Close one eye.</b> With one eye, your brain stops seeing a flat screen and trusts the motion.</li>\n        <li><b>Prop the phone up</b> at arm's length, centered on your face. Move your head slowly side to side.</li>\n        <li><b>Light your face evenly.</b> Avoid a bright window behind you.</li>\n        <li><b>Turn brightness up and dim the room.</b> The hologram pops on a dark screen.</li>\n        <li><b>Match a bank card once</b> in Settings for true real-world scale.</li>\n        <li><b>Start with the strongest scenes:</b> the rocket launch and catch, Harvey's 3D scan, the hologram heart, neural network, virus.</li>\n      </ul></details>\n    <div class=\"go\">\n      <button id=\"iCam\" class=\"primary\">Start eye tracking</button>\n      <button id=\"iTouch\">Use tilt or touch instead</button>\n    </div>\n    <div id=\"msg\" role=\"status\"></div>\n    <small>Demonstration only. Not a medical device. Camera frames are processed on this device and are never uploaded.</small>\n    <a class=\"cta\" href=\"https://www.harveycastromd.com/speaker\">Want this live at your event? Book Harvey for a stage demo</a>\n    <small>DR GPT™ Labs · <a href=\"https://www.harveycastromd.com\">https://www.harveycastromd.com</a> · /HarveyCastroMD</small>\n  </div>\n</div>\n<div id=\"set\" role=\"dialog\" aria-label=\"Settings\">\n  <div class=\"head\"><h2>Settings</h2><button id=\"sClose\" aria-label=\"Close settings\">Close</button></div>\n  <h3>Present</h3>\n  <div class=\"row\">\n    <button id=\"sHide\">Clean view</button>\n    <button id=\"sLoop\">Stage loop</button>\n  </div>\n  <div class=\"row\">\n    <button id=\"sFull\">Full screen</button>\n    <button id=\"sShare\">Share</button>\n  </div>\n  <div class=\"row\"><button id=\"sRec\">Record a 10-second clip</button></div>\n  <p class=\"note\">Stage loop runs the rocket launch and catch (its full 26-second flight), then the AI version of Harvey that speaks, Harvey's 3D scan, the hologram heart, neural network, virus, Earth, blood cells, DNA and logo, 12 seconds each. Double-tap to stop.</p>\n  <h3>Best results</h3>\n  <p class=\"note\">Close one eye, keep the phone steady at arm's length and keep your head moving slowly side to side, light your face evenly, screen brightness up. Strongest scenes: the AI version of Harvey that speaks, the rocket launch and catch, Harvey's 3D scan, the hologram heart, neural network, virus.</p>\n  <h3>Layout</h3>\n  <div class=\"row\" role=\"group\" aria-label=\"Layout\">\n    <button id=\"lFlat\" aria-pressed=\"true\">Flat screen</button>\n    <button id=\"lFold\" aria-pressed=\"false\">Folded</button>\n  </div>\n  <div id=\"foldOpts\">\n    <label for=\"sA\">Fold opening <span id=\"vA\"></span></label>\n    <input id=\"sA\" type=\"range\" min=\"95\" max=\"170\" step=\"1\">\n    <label for=\"sF\">Fold line, from top <span id=\"vF\"></span></label>\n    <input id=\"sF\" type=\"range\" min=\"30\" max=\"70\" step=\"1\">\n    <p class=\"note\">90° is an upright L. Match the angle you see from the side.</p>\n  </div>\n  <h3>Calibrate</h3>\n  <label for=\"sW\">Screen width <span id=\"vW\"></span></label>\n  <input id=\"sW\" type=\"range\" min=\"4\" max=\"60\" step=\"0.1\">\n  <div class=\"row\"><button id=\"bCard\">Match a bank card</button></div>\n  <label for=\"sK\">Distance scale <span id=\"vK\"></span></label>\n  <input id=\"sK\" type=\"range\" min=\"50\" max=\"200\" step=\"5\">\n  <label for=\"sS\">Smoothing <span id=\"vS\"></span></label>\n  <input id=\"sS\" type=\"range\" min=\"0\" max=\"90\" step=\"5\">\n  <div class=\"row\">\n    <button id=\"tFlip\" aria-pressed=\"false\">Flip left/right</button>\n    <button id=\"tEye\">Eye: both</button>\n  </div>\n  <div class=\"row\"><button id=\"tPrev\" aria-pressed=\"true\">Camera preview</button><button id=\"tFace\" aria-pressed=\"false\">Hide my face</button></div>\n  <p class=\"note\">Hide my face keeps eye tracking on and shows only your eye dots. You can also tap the preview itself.</p>\n  <h3>Scene</h3>\n  <label for=\"sD\">Depth behind the glass <span id=\"vD\"></span></label>\n  <input id=\"sD\" type=\"range\" min=\"2\" max=\"40\" step=\"0.5\">\n  <label for=\"sP\">Bring forward <span id=\"vP\"></span></label>\n  <input id=\"sP\" type=\"range\" min=\"0\" max=\"100\" step=\"5\">\n  <div class=\"row\">\n    <button id=\"tRoom\" aria-pressed=\"true\">Room grid</button>\n    <button id=\"tSpin\" aria-pressed=\"true\">Auto spin</button>\n  </div>\n  <div class=\"row\">\n    <button id=\"tTurn\">Turn model 90°</button>\n    <button id=\"tReset\">Reset all</button>\n  </div>\n  <p class=\"note\">Keys: 0 hologram heart, 1 heart, 2 logo, 3 Harvey, 4 DNA, 5 virus, 6 neural, 7 Earth, 8 blood cells, 9 atom. F fold, H clean view, S stage loop, Esc close.</p>\n  <h3>About</h3>\n  <a class=\"cta\" href=\"https://www.harveycastromd.com/speaker\">Book Harvey for a live stage demo</a>\n  <div class=\"row\"><button id=\"sPrivacy\">Analytics preferences</button></div>\n  <p class=\"note\">Demonstration only. Not a medical device. Camera frames stay on this device.</p>\n</div>\n<div id=\"cal\" role=\"dialog\" aria-label=\"Screen calibration\">\n  <div id=\"calBox\">\n    <h2 style=\"margin:0 0 6px\">Match a bank card</h2>\n    <p>Hold any bank card or ID card flat on the screen. Drag the slider until the outline is exactly the card's size.</p>\n    <div id=\"cardShape\"></div>\n    <input id=\"calW\" type=\"range\" min=\"4\" max=\"60\" step=\"0.05\" aria-label=\"Screen width in centimeters\">\n    <p id=\"calV\" style=\"margin-top:6px\"></p>\n    <div class=\"row\"><button id=\"calDone\" class=\"primary\">Done</button></div>\n  </div>\n</div>\n<a id=\"back\" href=\"https://www.harveycastromd.com/dr-gpt-labs\">DR GPT™ Labs</a>\n</div>";
 if (!document.getElementById('drgpt-hologram')) {
   var shellHost = document.createElement('div'); shellHost.innerHTML = SHELL;
   document.body.appendChild(shellHost.firstChild);
@@ -1032,7 +1032,7 @@ function scanModel(file, label) {
     box.getCenter(c); box.getSize(sz);
     obj.position.sub(c);
     grp.add(obj);
-    grp.userData.size = Math.max(sz.x, sz.y) || 1;
+    grp.userData.size = Math.max(sz.x, sz.y) * 0.8 || 1;
     grp.userData.label = label;
     if (current === grp) { $('hModel').textContent = label; placeModel(); }
   }
@@ -1040,6 +1040,157 @@ function scanModel(file, label) {
   else {
     new THREE.GLTFLoader().load(SCAN_BASE + file, function (g) { scanCache[file] = g.scene; show(g.scene); },
       undefined, function () { if (current === grp) { $('hModel').textContent = 'The 3D scan could not load. Check the connection.'; } });
+  }
+  return grp;
+}
+var GNM_BASE = 'https://cdn.jsdelivr.net/gh/Hacastro/drgpt-hologram@f90ec54dd3b5dbe71730171ce9fe83d1734427a2/';
+/* v6.0: the talking AI face is Harvey Castro's own likeness, made from his 3D scan and photo and
+   fitted to Google's GNM Head (Apache 2.0) so it can move. Always labelled as an AI version of him.
+   It looks at you: the head turns toward your tracked eye and each eyeball aims straight at it. */
+var GNM_FILE = 'harvey_talking_v7.glb';
+var GNM_NAME = 'AI version of Harvey Castro, MD, DR GPT\u2122';
+var GNM_MOODS = [
+  ['Smiling at you', { happy: 0.75 }],
+  ['Listening', { squint: 0.25 }],
+  ['Surprised', { surprise: 0.8 }],
+  ['Big grin', { smile_wide: 0.95, squint: 0.2 }],
+  ['Thinking it over', { squint: 0.6, sad: 0.4 }],
+  ['Winking', { wink_left: 1.3, happy: 0.5 }]
+];
+function gnmHoloMaterial(part, uni, map) {
+  /* natural skin, with a thin teal light on the edges so it still reads as a hologram */
+  var eye = part === 'eye_l' || part === 'eye_r', m = new THREE.MeshStandardMaterial({
+    map: map || null, vertexColors: eye || part === 'inner' || part === 'teeth' || part === 'strands', side: THREE.DoubleSide, metalness: 0,
+    color: { teeth: 0xcfc6b8, tongue: 0x94473f, body: 0xd8d8dc }[part] || 0xffffff,
+    roughness: eye ? 0.14 : (part === 'skin' ? 0.86 : 1)
+  });
+  /* fill light carried by the material, so skin keeps its true light olive tone in the dark room */
+  if (map) {
+    /* this renderer outputs colours as they are, so read the photo colours as they are too */
+    if (map.encoding !== THREE.LinearEncoding) { map.encoding = THREE.LinearEncoding; map.needsUpdate = true; }
+    m.emissiveMap = map; m.emissive = new THREE.Color(0xffffff);
+    m.emissiveIntensity = part === 'skin' ? 0.50 : 0.42;
+    m.color.setScalar(part === 'skin' ? 0.40 : (part === 'hair' ? 0.8 : 0.42));
+  } else if (eye) { m.color.setScalar(1.15); m.emissive = new THREE.Color(0x0d0a08); }
+  else if (part === 'tongue') { m.color.setHex(0x5a2c28); }
+  else if (part === 'teeth') { m.color.setHex(0x9a958c); /* shaded toward the back, so no teeth show at the corners */ }
+  if (part === 'skin' || part === 'hair' || part === 'body') {
+    m.onBeforeCompile = function (sh) {
+      sh.uniforms.uTime = uni.uTime;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHy;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvHy = position.y;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime; varying float vHy;')
+        .replace('#include <dithering_fragment>', [
+          'float fres = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), 3.4);',
+          /* black hair stays black: take the coloured room light out of dark areas */
+          'float gy = dot(gl_FragColor.rgb, vec3(0.33)); gl_FragColor.rgb = mix(vec3(gy), gl_FragColor.rgb, smoothstep(0.10, 0.34, gy));',
+          'float sweep = exp(-pow((vHy - (-0.1 + mod(uTime * 0.07, 0.8))) * 90.0, 2.0));',
+          /* dark hair keeps its colour at the edges; the light sweep stays faint on the face */
+          'gl_FragColor.rgb += vec3(0.30, 0.90, 0.82) * (fres * ' + (part === 'skin' ? '0.22 * mix(0.22, 1.0, smoothstep(0.10, 0.34, gy))' : '0.16') + ' + sweep * ' + (part === 'skin' ? '0.045' : '0.10') + ');',
+          /* the jacket dissolves into light */
+          'float edge = smoothstep(-0.13, 0.01, vHy);',
+          'if (edge < 0.99 && fract(vHy * 170.0 - uTime * 0.4) > edge) { discard; }',
+          '#include <dithering_fragment>'].join('\n'));
+    };
+    m.customProgramCacheKey = function () { return 'dgface-' + part; };
+  }
+  return m;
+}
+function gnmHeadModel() {
+  var grp = new THREE.Group();
+  grp.userData = { size: 1, noSpin: true, label: 'Loading AI Harvey…' };
+  var uni = { uTime: { value: 0 } };
+  function show(scene) {
+    var obj = scene.clone(true), parts = {}, morphs = [];
+    obj.traverse(function (o) {
+      if (o.isMesh) {
+        o.material = gnmHoloMaterial(o.name, uni, o.material.map);
+        parts[o.name] = o;
+        if (o.morphTargetDictionary) { morphs.push(o); }
+      } else if (o.name && !parts[o.name]) { parts[o.name] = o; }
+    });
+    /* GLTFLoader names the node and the mesh alike; pivots are the nodes holding each eye */
+    var eyeL = obj.getObjectByName('eye_l'), eyeR = obj.getObjectByName('eye_r');
+    var head = new THREE.Group(), torso = obj.getObjectByName('body'); head.add(obj);
+    if (torso) { torso.parent.remove(torso); }
+    /* turn about the neck, which sits about 0.13 up in model units */
+    obj.position.y = -0.21; head.position.y = 0.21;
+    var box = new THREE.Box3().setFromObject(head), c = new THREE.Vector3(), sz = new THREE.Vector3();
+    box.getCenter(c); box.getSize(sz);
+    c.y -= sz.y * 0.1; /* leave room for the shoulders */
+    head.position.sub(c);
+    grp.add(head);
+    /* the jacket stays still while the head turns */
+    if (torso) { torso.position.copy(c).multiplyScalar(-1); grp.add(torso); }
+    /* soft halo ring under the chin, so it reads as a projection */
+    var ring = new THREE.Mesh(new THREE.RingGeometry(sz.x * 0.86, sz.x * 0.94, 72),
+      new THREE.MeshBasicMaterial({ color: 0x7fd6c9, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = -sz.y * 1.02; grp.add(ring);
+    var w = {}, goalW = {}, mood = -1, nextMood = 0, blinkAt = 1.5, blinkT = -1, yaw = 0, pitch = 0, tmp = new THREE.Vector3();
+    function setW(name, v) {
+      var i, m, k;
+      for (i = 0; i < morphs.length; i++) {
+        m = morphs[i]; k = m.morphTargetDictionary[name];
+        if (k !== undefined) { m.morphTargetInfluences[k] = v; }
+      }
+    }
+    /* eye contact: point one eyeball exactly at the viewer, in the head's own frame, with no lag */
+    function aim(eye) {
+      if (!eye) { return; }
+      var r = eye.userData.rest || [0, 0], p = eye.parent.worldToLocal(tmp.copy(eyeWorld())).sub(eye.position);
+      eye.rotation.order = 'YXZ';
+      eye.rotation.y = Math.max(-0.6, Math.min(0.6, Math.atan2(p.x, Math.max(0.001, p.z)))) - r[0];
+      eye.rotation.x = Math.max(-0.42, Math.min(0.42, -Math.atan2(p.y, Math.max(0.001, Math.sqrt(p.x * p.x + p.z * p.z))))) - r[1];
+    }
+    var NAMES = ['happy', 'smile_wide', 'surprise', 'wink_left', 'wink_right', 'sad', 'pucker', 'squint', 'blink', 'open', 'round', 'wide'];
+    var j, talking = false;
+    for (j = 0; j < NAMES.length; j++) { w[NAMES[j]] = 0; goalW[NAMES[j]] = 0; }
+    grp.userData.tick = function (t, dt) {
+      var n, k, lv, ty, tp;
+      uni.uTime.value = t;
+      /* v5.2: face-voice.js supplies the mouth while the face is speaking */
+      var mo = window.DG_FACE ? window.DG_FACE.mouth() : null;
+      if (mo) {
+        if (!talking) { $('hModel').textContent = GNM_NAME + '. Speaking'; }
+        talking = true; nextMood = t + 1.2;
+        for (k in goalW) { goalW[k] = 0; }
+        goalW.happy = 0.15;
+        if (mo.smile) { goalW.happy = 1.3; }
+        if (mo.wow) { goalW.surprise = 0.8; goalW.happy = 0; }
+      } else if (talking) { talking = false; w.open = w.round = w.wide = 0; for (k in goalW) { goalW[k] = 0; } goalW.happy = 0.8; }
+      if (!mo && t > nextMood) {
+        mood = (mood + 1) % GNM_MOODS.length;
+        nextMood = t + 3.2;
+        for (k in goalW) { goalW[k] = 0; }
+        for (k in GNM_MOODS[mood][1]) { goalW[k] = GNM_MOODS[mood][1][k]; }
+        $('hModel').textContent = GNM_NAME + '. ' + GNM_MOODS[mood][0];
+      }
+      /* natural blinks every 2 to 5 seconds */
+      if (t > blinkAt) { blinkT = t; blinkAt = t + 2 + Math.random() * 3; }
+      var b = blinkT >= 0 ? Math.max(0, 1 - Math.abs((t - blinkT) - 0.09) / 0.09) : 0;
+      for (k in w) {
+        if (mo && (k === 'open' || k === 'round' || k === 'wide')) { w[k] += (mo[k] * (k === 'open' ? 0.36 : 0.62) - w[k]) * Math.min(1, dt * 26); }
+        else { w[k] += (goalW[k] - w[k]) * Math.min(1, dt * 5); }
+        setW(k, k === 'blink' ? Math.min(1.45, w[k] + b * 1.45) : w[k]);
+      }
+      /* look at the viewer: your tracked eye, or the drifting touch view */
+      if (G && typeof eyeWorld === 'function') {
+        lv = grp.worldToLocal(tmp.copy(eyeWorld()));
+        ty = Math.max(-0.7, Math.min(0.7, Math.atan2(lv.x, Math.max(0.01, lv.z))));
+        tp = Math.max(-0.4, Math.min(0.4, -Math.atan2(lv.y, Math.max(0.01, Math.sqrt(lv.x * lv.x + lv.z * lv.z)))));
+        yaw += (ty - yaw) * Math.min(1, dt * 4); pitch += (tp - pitch) * Math.min(1, dt * 4);
+        head.rotation.set(pitch * 0.6, yaw * 0.6, 0);
+        head.updateMatrixWorld(true); aim(eyeL); aim(eyeR);
+      }
+    };
+    grp.userData.size = Math.max(sz.x, sz.y) * 0.98 || 1;
+    grp.userData.label = GNM_NAME;
+    if (current === grp) { $('hModel').textContent = grp.userData.label; placeModel(); }
+  }
+  if (scanCache[GNM_FILE]) { show(scanCache[GNM_FILE]); }
+  else {
+    new THREE.GLTFLoader().load(GNM_BASE + GNM_FILE, function (g) { scanCache[GNM_FILE] = g.scene; show(g.scene); },
+      undefined, function () { if (current === grp) { $('hModel').textContent = 'The AI face could not load. Check the connection.'; } });
   }
   return grp;
 }
@@ -1108,7 +1259,7 @@ function holoHeartModel() {
     var sparks = new THREE.Points(pg, pm);
     grp.add(sparks);
     grp.userData.tick = function (t) { uni.uTime.value = t; pm.opacity = 0.55 + 0.2 * Math.sin(t * 2.3); };
-    grp.userData.size = Math.max(sz.x, sz.y) || 1;
+    grp.userData.size = Math.max(sz.x, sz.y) * 0.8 || 1;
     grp.userData.label = 'Hologram heart, 72 bpm. AI-made illustration, not to scale';
     if (current === grp) { $('hModel').textContent = grp.userData.label; placeModel(); }
   }
@@ -1142,6 +1293,7 @@ function pickModel(m) {
   else if (m === 'poker') { setModel(pokerModel()); }
   else if (m === 'hands') { setModel(handsModel()); }
   else if (m === 'holoheart') { setModel(holoHeartModel()); }
+  else if (m === 'face') { setModel(gnmHeadModel()); }
   else { setModel(heartModel()); }
 }
 function paintModels() { $('mSel').value = 'custom'; }
@@ -1355,7 +1507,7 @@ function onFace(res) {
 })();
 
 /* scene strip: pictures instead of a dropdown, best first, same order as the menu */
-var STRIP = [['rocket', 'Rocket'], ['poker', 'Royal flush'], ['hands', 'Poker hands'], ['harvey', 'Harvey 3D'], ['holoheart', 'Heart'], ['neural', 'AI network'], ['virus', 'Virus'], ['earth', 'Earth'], ['cells', 'Blood cells'], ['dna', 'DNA'], ['body', 'Full body'], ['logo', 'DR GPT™'], ['atom', 'Atom'], ['mol', 'Molecule'], ['heart', 'Heart beat'], ['pills', 'Capsules'], ['portrait', 'Photo 3D']];
+var STRIP = [['face', 'AI Harvey'], ['rocket', 'Rocket'], ['poker', 'Royal flush'], ['hands', 'Poker hands'], ['harvey', 'Harvey 3D'], ['holoheart', 'Heart'], ['neural', 'AI network'], ['virus', 'Virus'], ['earth', 'Earth'], ['cells', 'Blood cells'], ['dna', 'DNA'], ['body', 'Full body'], ['logo', 'DR GPT™'], ['atom', 'Atom'], ['mol', 'Molecule'], ['heart', 'Heart beat'], ['pills', 'Capsules'], ['portrait', 'Photo 3D']];
 (function () {
   var host = $('drgpt-hologram') || document.body, bar = document.createElement('div'), i, b;
   bar.id = 'strip'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Scenes');
@@ -1449,7 +1601,7 @@ if ($('sRec')) { $('sRec').addEventListener('click', function () { recordClip();
 
 /* ---------- easy sharing: one tap, the scene comes along, desktop visitors get a QR for their phone ---------- */
 var SHARE_BASE = 'https://www.harveycastromd.com/tools/hologram';
-var SCENE_NAMES = { rocket: 'a rocket launch', poker: 'a royal flush, the best hand in poker,', hands: 'every poker hand ranked from best to worst', harvey: 'a 3D scan of Harvey Castro, MD', body: 'a full body 3D scan', holoheart: 'a glowing hologram heart', neural: 'an AI neural network', virus: 'a virus', earth: 'Earth and satellites', cells: 'blood cells', dna: 'a DNA helix', logo: 'the DR GPT™ logo', atom: 'an atom', mol: 'a molecule', heart: 'a beating heart', pills: 'capsules', portrait: 'a 3D photo' };
+var SCENE_NAMES = { face: 'the AI version of Harvey Castro, MD, that looks back at you', rocket: 'a rocket launch', poker: 'a royal flush, the best hand in poker,', hands: 'every poker hand ranked from best to worst', harvey: 'a 3D scan of Harvey Castro, MD', body: 'a full body 3D scan', holoheart: 'a glowing hologram heart', neural: 'an AI neural network', virus: 'a virus', earth: 'Earth and satellites', cells: 'blood cells', dna: 'a DNA helix', logo: 'the DR GPT™ logo', atom: 'an atom', mol: 'a molecule', heart: 'a beating heart', pills: 'capsules', portrait: 'a 3D photo' };
 function shareUrl(src) { return SHARE_BASE + '?scene=' + encodeURIComponent(S.model || 'rocket') + '&utm_source=' + src + '&utm_medium=share&utm_campaign=hologram'; }
 function shareText() { return 'Try this free 3D hologram on your phone: ' + (SCENE_NAMES[S.model] || 'a 3D scene') + ' floats above your screen. Lean side to side.'; }
 (function () {
@@ -1790,7 +1942,7 @@ toggle('tPrev', 'preview');
 $('tFace').addEventListener('click', faceToggle); pressed('tFace', !!S.noface);
 
 /* ---------- Sprint 3: stage loop, share, analytics preferences ---------- */
-var loopTimer = null, LOOP = ['rocket', 'poker', 'harvey', 'holoheart', 'neural', 'virus', 'earth', 'cells', 'dna', 'logo'], loopI = 0;
+var loopTimer = null, LOOP = ['rocket', 'face', 'poker', 'harvey', 'holoheart', 'neural', 'virus', 'earth', 'cells', 'dna', 'logo'], loopI = 0;
 function startLoop() {
   stopLoop();
   loopI = Math.max(0, LOOP.indexOf(S.model));
@@ -1861,7 +2013,7 @@ window.addEventListener('orientationchange', function () { setTimeout(relayout, 
 
 setLayout(S.layout === 'fold' ? 'fold' : 'flat');
 (function () {
-  var ok = /^(rocket|poker|hands|harvey|body|portrait|logo|holoheart|heart|virus|cells|pills|neural|dna|atom|mol|earth)$/, q = (location.search.match(/[?&]scene=([a-z]+)/) || [])[1];
+  var ok = /^(face|rocket|poker|hands|harvey|body|portrait|logo|holoheart|heart|virus|cells|pills|neural|dna|atom|mol|earth)$/, q = (location.search.match(/[?&]scene=([a-z]+)/) || [])[1];
   pickModel(q && ok.test(q) ? q : (ok.test(S.model) ? S.model : 'rocket'));
 })();
 status('', 'Touch', '');
