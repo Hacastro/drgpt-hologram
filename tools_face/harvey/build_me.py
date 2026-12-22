@@ -1,4 +1,4 @@
-"""Build harvey_talking_v1.glb: Harvey Castro's own likeness from his 3D scan and photo, fitted to Google's GNM Head (Apache 2.0)."""
+"""Build harvey_talking_v2.glb: Harvey Castro's own likeness from his 3D scan and photo, fitted to Google's GNM Head (Apache 2.0)."""
 import json, struct, numpy as np, cv2, trimesh
 from gnm.shape import gnm_numpy, semantic_sampler
 from scipy.spatial import cKDTree
@@ -52,6 +52,24 @@ w=np.clip((V[:,1]-(eyeY+.045))/.03,0,1); V=V+fn*(PU*w)[:,None]; print('skull pus
 # hidden shoulders: tuck in and cut below the collar
 cut=chinY-.075; tc=V[T].mean(1); nx=V[idx('chin_region')][:,0].mean(); rad=np.hypot(tc[:,0]-nx,(tc[:,2]-.0)*.9); keepT=(tc[:,1]>cut)&~((tc[:,1]<chinY+.004)&((np.abs(tc[:,0]-nx)>.064)|((tc[:,1]<chinY-.035)&(tc[:,2]<-.055)))); 
 nw=np.clip((chinY-.012-V[:,1])/.02,0,1)*ext; ax=np.array([nx,0,-.02]); V[:,0]-=(V[:,0]-ax[0])*.075*nw; V[:,2]-=(V[:,2]-ax[2])*.06*nw
+# v2, Harvey's own corrections: larger eyes, thinner face, ears closer to the head
+ss=lambda t:(lambda u:u*u*(3-2*u))(np.clip(t,0,1)); cx=nx
+jawY=chinY+.035
+def slim(Q):
+    y=Q[:,1]; on=ss((y-(chinY-.035))/.035); k=.045+.040*(1-ss((y-jawY)/(eyeY-jawY)))
+    Q=Q.copy(); Q[:,0]=cx+(Q[:,0]-cx)*(1-k*on); return Q
+eyes_all=eL|eR; keep=V.copy(); V=slim(V); P=PA=np.where((PA[:,1]>eyeY)[:,None],slim(PA),PA)
+for e in (eL,eR):
+    c0=keep[e&~cor].mean(0); c1=slim(c0[None])[0]; V[e]=c1+(keep[e]-c0)          # eyeballs keep their round shape
+    d=np.linalg.norm((V-c1)*np.array([1,1.15,.8]),axis=1); q=(1-ss((d-.019)/.021))*(~eyes_all); q[isin('teeth','gums','tongue')]=0
+    k=.125*q; V[:,0]+=(V[:,0]-c1[0])*k; V[:,1]+=(V[:,1]-c1[1])*k*np.where(V[:,1]<c1[1],-.55,1.1); V[:,2]+=(V[:,2]-c1[2])*k*.5; V[e]=c1+(V[e]-c1)*1.09
+mc=V[lips].mean(0); d=np.linalg.norm((V-mc)*np.array([1,1.3,.6]),axis=1); q=1-ss((d-.026)/.02); V[:,0]+=(V[:,0]-mc[0])*.06*q
+er=isin('ears')&ext
+for sg in (-1,1):
+    s_=er&((V[:,0]-cx)*sg>0); X=(V[:,0]-cx)*sg; root=np.percentile(X[s_],12); W_=np.zeros(len(V)); W_[s_]=1
+    for _ in range(6): W_=np.maximum(W_*s_,A@W_)
+    ex=np.maximum(0,X-root); V[:,0]-=sg*ex*.50*W_; V[:,2]-=ex*.18*W_; print('ear reach mm',sg,round(1000*ex[s_].max(),1),'->',round(500*ex[s_].max(),1))
+NVfix=True
 blob=bytearray(); views=[]; accs=[]
 def view(b,t=None):
     while len(blob)%4: blob.append(0)
@@ -96,7 +114,7 @@ for p in ('skin','inner','teeth','tongue','eye_l','eye_r'):
     if p in('eye_l','eye_r','inner'):
         col=np.tile(np.array([.60,.56,.53],np.float32),(len(used),1))
         if p=='inner': col[:]=(.46,.24,.16); col[np.linalg.norm(V0[used]-V0[idx('nose_region')].mean(0),axis=1)<.032]=(.10,.035,.025); col[sock[used]]=(.10,.025,.025)
-        else: col[iris[used]]=(.085,.032,.012); col[pup[used]]=(.004,.003,.003)
+        else: col[iris[used]]=(.065,.026,.011); col[pup[used]]=(.004,.003,.003)
         at['COLOR_0']=acc(col,'VEC3',5126,34962)
     prim={'attributes':at,'indices':acc(f.astype(np.uint32).reshape(-1),'SCALAR',5125,34963),'material':0 if p=='skin' else 2,'targets':[{'POSITION':sparse(targets[n][used])} for n in names]}
     meshes.append({'name':p,'primitives':[prim],'weights':[0.]*len(names),'extras':{'targetNames':names}}); nodes.append({'name':p,'mesh':len(meshes)-1,'translation':np.asarray(pv,float).tolist(),**({'extras':{'rest':gaze[p]}} if p in gaze else {})})
@@ -108,4 +126,4 @@ nodes.append({'name':'harvey_talking','children':list(range(len(nodes)))})
 while len(blob)%4: blob.append(0)
 G={'asset':{'version':'2.0','generator':'DR GPT Hologram','copyright':'Likeness: Harvey Castro, MD. Fitted to GNM Head by Google, Apache License 2.0'},'scene':0,'scenes':[{'nodes':[len(nodes)-1]}],'nodes':nodes,'meshes':meshes,'materials':mats,'textures':[{'source':0},{'source':1}],'images':images,'accessors':accs,'bufferViews':views,'buffers':[{'byteLength':len(blob)}]}
 js=json.dumps(G,separators=(',',':')).encode(); js+=b' '*(-len(js)%4)
-open('harvey_talking_v1.glb','wb').write(struct.pack('<III',0x46546C67,2,28+len(js)+len(blob))+struct.pack('<II',len(js),0x4E4F534A)+js+struct.pack('<II',len(blob),0x004E4942)+bytes(blob)); print('bytes',28+len(js)+len(blob))
+open('harvey_talking_v2.glb','wb').write(struct.pack('<III',0x46546C67,2,28+len(js)+len(blob))+struct.pack('<II',len(js),0x4E4F534A)+js+struct.pack('<II',len(blob),0x004E4942)+bytes(blob)); print('bytes',28+len(js)+len(blob))

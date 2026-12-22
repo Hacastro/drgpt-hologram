@@ -110,4 +110,4 @@ It is the model's average face, not a real person. `gnm_head_holo_v3.glb` was ex
 
 ## AI Harvey (2026-12-21)
 
-The `face` scene now shows `harvey_talking_v1.glb`: Harvey Castro's own likeness, made at his request from his 3D scan and photo, fitted to Google's GNM Head (Apache 2.0) so it can speak. Always label it as an AI version of him. Build steps are in `tools_face/harvey/`.
+The `face` scene now shows `harvey_talking_v2.glb`: Harvey Castro's own likeness, made at his request from his 3D scan and photo, fitted to Google's GNM Head (Apache 2.0) so it can speak. Always label it as an AI version of him. Build steps are in `tools_face/harvey/`.
