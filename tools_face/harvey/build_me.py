@@ -1,4 +1,4 @@
-"""Build harvey_talking_v2.glb: Harvey Castro's own likeness from his 3D scan and photo, fitted to Google's GNM Head (Apache 2.0)."""
+"""Build harvey_talking_v3.glb: Harvey Castro's own likeness from his 3D scan and photo, fitted to Google's GNM Head (Apache 2.0)."""
 import json, struct, numpy as np, cv2, trimesh
 from gnm.shape import gnm_numpy, semantic_sampler
 from scipy.spatial import cKDTree
@@ -56,9 +56,20 @@ nw=np.clip((chinY-.012-V[:,1])/.02,0,1)*ext; ax=np.array([nx,0,-.02]); V[:,0]-=(
 ss=lambda t:(lambda u:u*u*(3-2*u))(np.clip(t,0,1)); cx=nx
 jawY=chinY+.035
 def slim(Q):
-    y=Q[:,1]; on=ss((y-(chinY-.035))/.035); k=.045+.040*(1-ss((y-jawY)/(eyeY-jawY)))
+    y=Q[:,1]; on=ss((y-(chinY-.035))/.035); k=.055+.075*(1-ss((y-jawY)/(eyeY-jawY)))
     Q=Q.copy(); Q[:,0]=cx+(Q[:,0]-cx)*(1-k*on); return Q
-eyes_all=eL|eR; keep=V.copy(); V=slim(V); P=PA=np.where((PA[:,1]>eyeY)[:,None],slim(PA),PA)
+eyes_all=eL|eR; keep=V.copy(); V=slim(V); 
+# v3, at Harvey's request: leaner cheeks, under-chin, neck, shoulders and jacket
+def lean(Q):   # below the jaw: neck, collar and jacket share one smooth narrowing, so nothing separates
+    Q=Q.copy(); y=Q[:,1]; on=ss((chinY+.012-y)/.04); k=(.075+.145*ss((chinY-.03-y)/.13))*on
+    Q[:,0]=cx+(Q[:,0]-cx)*(1-k); zc=-.01; Q[:,2]=zc+(Q[:,2]-zc)*(1-k*.75); return Q
+N1=nrm(V,T); chk=np.zeros(len(V))
+for r_,a_ in (('left_cheek_region',1),('right_cheek_region',1),('left_parotid_region',1),('right_parotid_region',1),('left_infraorbital_region',.25),('right_infraorbital_region',.25)): chk[idx(r_)]=np.maximum(chk[idx(r_)],a_)
+under=ext&(V[:,1]<chinY+.012)&(V[:,1]>chinY-.05)&(V[:,2]>-.01); chk[under]=np.maximum(chk[under],1.1); chk[isin('ears')]=0; chk[lips]=0
+chk=chk*(1-.75*ss((V[:,1]-(eyeY-.05))/.03))
+for _ in range(45): chk=A@chk
+V=V-N1*(chk*.0042*ext)[:,None]; V=lean(V)
+P=PA=np.where((PA[:,1]>eyeY)[:,None],slim(PA),lean(PA))
 for e in (eL,eR):
     c0=keep[e&~cor].mean(0); c1=slim(c0[None])[0]; V[e]=c1+(keep[e]-c0)          # eyeballs keep their round shape
     d=np.linalg.norm((V-c1)*np.array([1,1.15,.8]),axis=1); q=(1-ss((d-.019)/.021))*(~eyes_all); q[isin('teeth','gums','tongue')]=0
@@ -126,4 +137,4 @@ nodes.append({'name':'harvey_talking','children':list(range(len(nodes)))})
 while len(blob)%4: blob.append(0)
 G={'asset':{'version':'2.0','generator':'DR GPT Hologram','copyright':'Likeness: Harvey Castro, MD. Fitted to GNM Head by Google, Apache License 2.0'},'scene':0,'scenes':[{'nodes':[len(nodes)-1]}],'nodes':nodes,'meshes':meshes,'materials':mats,'textures':[{'source':0},{'source':1}],'images':images,'accessors':accs,'bufferViews':views,'buffers':[{'byteLength':len(blob)}]}
 js=json.dumps(G,separators=(',',':')).encode(); js+=b' '*(-len(js)%4)
-open('harvey_talking_v2.glb','wb').write(struct.pack('<III',0x46546C67,2,28+len(js)+len(blob))+struct.pack('<II',len(js),0x4E4F534A)+js+struct.pack('<II',len(blob),0x004E4942)+bytes(blob)); print('bytes',28+len(js)+len(blob))
+open('harvey_talking_v3.glb','wb').write(struct.pack('<III',0x46546C67,2,28+len(js)+len(blob))+struct.pack('<II',len(js),0x4E4F534A)+js+struct.pack('<II',len(blob),0x004E4942)+bytes(blob)); print('bytes',28+len(js)+len(blob))
