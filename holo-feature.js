@@ -25,7 +25,7 @@
       '<p>Open my 3D hologram on your phone or laptop. It looks you in the eye, smiles, and introduces itself in English or Spanish. No glasses and no app to install.</p>' +
       '<a class="hf-b" href="' + URL_FACE + '">Open the hologram</a>' +
       '<p class="hf-n">It asks to use your camera so it can look at you. Say no or turn it off any time, and it still works. The face comes from my own 3D scan and the voice is an AI copy of mine.</p></div>' +
-      '<a class="hf-m" href="' + URL_FACE + '" tabindex="-1" aria-hidden="true"><img class="hf-i" width="800" height="800" loading="lazy" alt="" src="' + base + 'exports/hologram-ai-harvey-800_v8.webp"></a></div>';
+      '<a class="hf-m" href="' + URL_FACE + '" tabindex="-1" aria-hidden="true"><img class="hf-i" width="800" height="800" loading="lazy" alt="" src="' + base + 'exports/hologram-ai-harvey-800_v9.webp"></a></div>';
     before.parentNode.insertBefore(s, before);
   }
   var tries = 0;

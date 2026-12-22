@@ -1047,7 +1047,7 @@ var GNM_BASE = 'https://cdn.jsdelivr.net/gh/Hacastro/drgpt-hologram@c2a0f3e85510
 /* v6.0: the talking AI face is Harvey Castro's own likeness, made from his 3D scan and photo and
    fitted to Google's GNM Head (Apache 2.0) so it can move. Always labelled as an AI version of him.
    It looks at you: the head turns toward your tracked eye and each eyeball aims straight at it. */
-var GNM_FILE = 'harvey_talking_v6.glb';
+var GNM_FILE = 'harvey_talking_v7.glb';
 var GNM_NAME = 'AI version of Harvey Castro, MD, DR GPT\u2122';
 var GNM_MOODS = [
   ['Smiling at you', { happy: 0.75 }],
