@@ -1047,12 +1047,12 @@ var GNM_BASE = 'https://cdn.jsdelivr.net/gh/Hacastro/drgpt-hologram@b14362d74515
 /* v6.0: the talking AI face is Harvey Castro's own likeness, made from his 3D scan and photo and
    fitted to Google's GNM Head (Apache 2.0) so it can move. Always labelled as an AI version of him.
    It looks at you: the head turns toward your tracked eye and each eyeball aims straight at it. */
-var GNM_FILE = 'harvey_talking_v4.glb';
+var GNM_FILE = 'harvey_talking_v5.glb';
 var GNM_NAME = 'AI version of Harvey Castro, MD, DR GPT\u2122';
 var GNM_MOODS = [
   ['Smiling at you', { happy: 0.75 }],
   ['Listening', { squint: 0.25 }],
-  ['Surprised', { surprise: 1.1 }],
+  ['Surprised', { surprise: 0.8 }],
   ['Big grin', { smile_wide: 0.95, squint: 0.2 }],
   ['Thinking it over', { squint: 0.6, sad: 0.4 }],
   ['Winking', { wink_left: 1.3, happy: 0.5 }]
@@ -1155,7 +1155,7 @@ function gnmHeadModel() {
         for (k in goalW) { goalW[k] = 0; }
         goalW.happy = 0.15;
         if (mo.smile) { goalW.happy = 1.3; }
-        if (mo.wow) { goalW.surprise = 1.1; goalW.happy = 0; }
+        if (mo.wow) { goalW.surprise = 0.8; goalW.happy = 0; }
       } else if (talking) { talking = false; w.open = w.round = w.wide = 0; for (k in goalW) { goalW[k] = 0; } goalW.happy = 0.8; }
       if (!mo && t > nextMood) {
         mood = (mood + 1) % GNM_MOODS.length;

@@ -1,4 +1,4 @@
-"""Build harvey_talking_v4.glb: Harvey Castro's own likeness from his 3D scan and photo, fitted to Google's GNM Head (Apache 2.0)."""
+"""Build harvey_talking_v5.glb: Harvey Castro's own likeness from his 3D scan and photo, fitted to Google's GNM Head (Apache 2.0)."""
 import json, struct, numpy as np, cv2, trimesh
 from gnm.shape import gnm_numpy, semantic_sampler
 from scipy.spatial import cKDTree
@@ -73,7 +73,12 @@ P=PA=np.where((PA[:,1]>eyeY)[:,None],slim(PA),lean(PA))
 for e in (eL,eR):
     c0=keep[e&~cor].mean(0); c1=slim(c0[None])[0]; V[e]=c1+(keep[e]-c0)          # eyeballs keep their round shape
     d=np.linalg.norm((V-c1)*np.array([1,1.15,.8]),axis=1); q=(1-ss((d-.019)/.021))*(~eyes_all); q[isin('teeth','gums','tongue')]=0
-    k=.185*q; V[:,0]+=(V[:,0]-c1[0])*k; V[:,1]+=(V[:,1]-c1[1])*k*np.where(V[:,1]<c1[1],-.05,1.12); V[:,2]+=(V[:,2]-c1[2])*k*.5; V[e]=c1+(V[e]-c1)*1.13
+    k=.185*q; V[:,0]+=(V[:,0]-c1[0])*k*.72; V[:,1]+=(V[:,1]-c1[1])*k*np.where(V[:,1]<c1[1],.6,1.6); V[:,2]+=(V[:,2]-c1[2])*k*.5; V[e]=c1+(V[e]-c1)*1.17+np.array([0,0,.0036])
+    lid=(~eyes_all)&(V[:,2]>c1[2]-.004); lid[isin('teeth','gums','tongue')]=0; ry=V[:,1]-c1[1]; rx=V[:,0]-c1[0]
+    arch=np.exp(-(rx/.0125)**2); upw=arch*np.exp(-(np.maximum(0,ry-.0075)/.0055)**2)*ss((ry+.001)/.005)*lid; dnw=arch*np.exp(-(np.maximum(0,-ry-.0075)/.0055)**2)*ss((-ry+.001)/.005)*lid
+    V[:,1]+=.0013*upw-.0007*dnw                                   # rounder opening
+    fw=lid*np.exp(-(rx/.019)**4)*np.exp(-(ry/.0125)**4); V[:,2]+=.0040*fw   # lids travel forward with the eye, brow stays put
+    for nm_ in ('blink','wink_left','wink_right'): targets[nm_][:,1]*=1+.20*upw
 mc=V[lips].mean(0); d=np.linalg.norm((V-mc)*np.array([1,1.3,.6]),axis=1); q=1-ss((d-.026)/.02); V[:,0]+=(V[:,0]-mc[0])*.13*q
 er=isin('ears')&ext
 for sg in (-1,1):
@@ -198,4 +203,4 @@ nodes.append({'name':'harvey_talking','children':list(range(len(nodes)))})
 while len(blob)%4: blob.append(0)
 G={'asset':{'version':'2.0','generator':'DR GPT Hologram','copyright':'Likeness: Harvey Castro, MD. Fitted to GNM Head by Google, Apache License 2.0'},'scene':0,'scenes':[{'nodes':[len(nodes)-1]}],'nodes':nodes,'meshes':meshes,'materials':mats,'textures':[{'source':0},{'source':1}],'images':images,'accessors':accs,'bufferViews':views,'buffers':[{'byteLength':len(blob)}]}
 js=json.dumps(G,separators=(',',':')).encode(); js+=b' '*(-len(js)%4)
-open('harvey_talking_v4.glb','wb').write(struct.pack('<III',0x46546C67,2,28+len(js)+len(blob))+struct.pack('<II',len(js),0x4E4F534A)+js+struct.pack('<II',len(blob),0x004E4942)+bytes(blob)); print('bytes',28+len(js)+len(blob))
+open('harvey_talking_v5.glb','wb').write(struct.pack('<III',0x46546C67,2,28+len(js)+len(blob))+struct.pack('<II',len(js),0x4E4F534A)+js+struct.pack('<II',len(blob),0x004E4942)+bytes(blob)); print('bytes',28+len(js)+len(blob))
