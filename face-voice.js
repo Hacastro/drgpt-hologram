@@ -20,10 +20,22 @@
     attach: function (a, l) { cur = a; lang = l; }
   };
   function el(t, txt) { var x = document.createElement(t); if (txt) { x.textContent = txt; } return x; }
-  function halt() { if (audio) { audio.pause(); } paint(); }
-  function start(l) {
-    lang = l; cur = audio; audio.src = base + 'exports/audio/2026-12-21-v3/hologram/face-' + l + '.mp3'; audio.currentTime = 0;
-    var p = audio.play(); if (p && p.catch) { p.catch(function () { note.textContent = l === 'es' ? 'Toca otra vez para escuchar.' : 'Tap again to listen.'; }); }
+  function halt() { wanted += 1; if (audio) { audio.pause(); } paint(); }
+  /* if the recording is slow to arrive, try again quietly before asking for another tap */
+  var tryNo = 0, wanted = 0;
+  function start(l) { tryNo = 0; wanted += 1; lang = l; cur = audio; load(wanted); }
+  function load(id) {
+    audio.src = base + 'exports/audio/2026-12-21-v3/hologram/face-' + lang + '.mp3' + (tryNo ? '?r=' + tryNo : '');
+    note.textContent = lang === 'es' ? 'Cargando la voz\u2026' : 'Loading the voice\u2026';
+    var p = audio.play();
+    if (p && p.catch) {
+      p.catch(function (e) {
+        if (id !== wanted || (e && e.name === 'AbortError')) { return; }
+        tryNo += 1;
+        if (tryNo < 4 && !(e && e.name === 'NotAllowedError')) { setTimeout(function () { if (id === wanted) { load(id); } }, 900 * tryNo); return; }
+        note.textContent = lang === 'es' ? 'Toca otra vez para escuchar.' : 'Tap again to listen.';
+      });
+    }
     paint();
   }
   function paint() {
@@ -73,7 +85,7 @@
       '#dg-say button{pointer-events:auto;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid transparent;background:#ff5a4e;color:#101818;font:700 15px system-ui,-apple-system,sans-serif;cursor:pointer}' +
       '#dg-say button.b2{background:rgba(6,20,22,.86);color:#fff;border-color:rgba(255,255,255,.5)}#dg-say button.eyes{background:#7fd6c9;color:#08201f}#dg-say button[disabled]{opacity:.75}#dg-say button:focus-visible{outline:3px solid #7fd6c9;outline-offset:2px}' +
       '#dg-say .w{grid-column:1/-1;padding:7px 12px;border-radius:12px;background:rgba(6,20,22,.86);text-align:center}#dg-say .w p{margin:0}#dg-say .cap{font-size:17px;font-weight:600;min-height:2.7em;display:flex;align-items:center;justify-content:center}#dg-say .i{font-size:14px;color:#fff;padding-bottom:3px}#dg-say .n{font-size:12.5px;color:#a9c9c3}' +
-      'body.bare #dg-say:not(.on){display:none}body.dg-talk .mv-sign{display:none!important}#drgpt-hologram #cam{transform:translateY(60px)}';
+      'body.bare #dg-say:not(.on){display:none}body.dg-talk .mv-sign,body.dg-talk .mv-coach{display:none!important}#drgpt-hologram #cam{transform:translateY(60px)}';
     document.head.appendChild(st);
     box = el('section'); box.id = 'dg-say'; box.setAttribute('aria-label', 'Hear AI Harvey speak');
     cap = el('p'); cap.className = 'cap'; say = el('span', 'Hear me'); bEn = el('button', 'English'); bEs = el('button', 'Espa\u00f1ol'); bEs.className = 'b2'; bEs.lang = 'es';
@@ -102,7 +114,6 @@
       if (/permission was not given/.test(msg) && autoAsk) { setPref('off'); msg = 'Eyes are off. Drag to look around, or tap Turn on Eyes any time.'; }
       paintEyes(); }).observe(src, { childList: true, characterData: true, subtree: true }); }
     audio.addEventListener('timeupdate', paint); audio.addEventListener('playing', paint); audio.addEventListener('ended', paint); audio.addEventListener('pause', paint);
-    audio.addEventListener('error', function () { note.textContent = lang === 'es' ? 'El audio no se pudo cargar. Int\u00e9ntalo de nuevo.' : 'The audio could not load. Please try again.'; paint(); });
     /* only one voice at a time */
     document.addEventListener('play', function (e) { if (e.target !== audio) { halt(); } }, true);
     audio.addEventListener('play', function () { var a = document.querySelectorAll('audio,video'), i; for (i = 0; i < a.length; i++) { if (a[i] !== audio && a[i].id !== 'v' && !a[i].muted) { a[i].pause(); } } });
