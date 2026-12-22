@@ -1,4 +1,4 @@
-"""Build harvey_talking_v5.glb: Harvey Castro's own likeness from his 3D scan and photo, fitted to Google's GNM Head (Apache 2.0)."""
+"""Build harvey_talking_v6.glb: Harvey Castro's own likeness from his 3D scan and photos, fitted to Google's GNM Head (Apache 2.0)."""
 import json, struct, numpy as np, cv2, trimesh
 from gnm.shape import gnm_numpy, semantic_sampler
 from scipy.spatial import cKDTree
@@ -73,10 +73,10 @@ P=PA=np.where((PA[:,1]>eyeY)[:,None],slim(PA),lean(PA))
 for e in (eL,eR):
     c0=keep[e&~cor].mean(0); c1=slim(c0[None])[0]; V[e]=c1+(keep[e]-c0)          # eyeballs keep their round shape
     d=np.linalg.norm((V-c1)*np.array([1,1.15,.8]),axis=1); q=(1-ss((d-.019)/.021))*(~eyes_all); q[isin('teeth','gums','tongue')]=0
-    k=.185*q; V[:,0]+=(V[:,0]-c1[0])*k*.72; V[:,1]+=(V[:,1]-c1[1])*k*np.where(V[:,1]<c1[1],.6,1.6); V[:,2]+=(V[:,2]-c1[2])*k*.5; V[e]=c1+(V[e]-c1)*1.17+np.array([0,0,.0036])
+    k=.185*q; V[:,0]+=(V[:,0]-c1[0])*k*.72; V[:,1]+=(V[:,1]-c1[1])*k*np.where(V[:,1]<c1[1],.6,1.25); V[:,2]+=(V[:,2]-c1[2])*k*.5; V[e]=c1+(V[e]-c1)*1.17+np.array([0,0,.0036])
     lid=(~eyes_all)&(V[:,2]>c1[2]-.004); lid[isin('teeth','gums','tongue')]=0; ry=V[:,1]-c1[1]; rx=V[:,0]-c1[0]
     arch=np.exp(-(rx/.0125)**2); upw=arch*np.exp(-(np.maximum(0,ry-.0075)/.0055)**2)*ss((ry+.001)/.005)*lid; dnw=arch*np.exp(-(np.maximum(0,-ry-.0075)/.0055)**2)*ss((-ry+.001)/.005)*lid
-    V[:,1]+=.0013*upw-.0007*dnw                                   # rounder opening
+    V[:,1]+=.0004*upw-.0007*dnw                                   # rounder opening
     fw=lid*np.exp(-(rx/.019)**4)*np.exp(-(ry/.0125)**4); V[:,2]+=.0040*fw   # lids travel forward with the eye, brow stays put
     for nm_ in ('blink','wink_left','wink_right'): targets[nm_][:,1]*=1+.20*upw
 mc=V[lips].mean(0); d=np.linalg.norm((V-mc)*np.array([1,1.3,.6]),axis=1); q=1-ss((d-.026)/.02); V[:,0]+=(V[:,0]-mc[0])*.13*q
@@ -85,6 +85,14 @@ for sg in (-1,1):
     s_=er&((V[:,0]-cx)*sg>0); X=(V[:,0]-cx)*sg; root=np.percentile(X[s_],12); W_=np.zeros(len(V)); W_[s_]=1
     for _ in range(6): W_=np.maximum(W_*s_,A@W_)
     ex=np.maximum(0,X-root); V[:,0]-=sg*ex*.50*W_; V[:,2]-=ex*.18*W_; print('ear reach mm',sg,round(1000*ex[s_].max(),1),'->',round(500*ex[s_].max(),1))
+
+# v6, closer to Harvey's own selfies: lower brows, wider nose, squarer jaw
+import shape6
+FD=shape6.field(V,cx); dV=FD(V); fall=ss((V[:,2]+.002)/.035)*ss((V[:,1]-(chinY-.03))/.03)*(1-ss((V[:,1]-(eyeY+.055))/.03)); fall[isin('ears')]*=.3
+for _ in range(4): fall=np.where(ext,A@fall,fall)
+dV=dV*fall[:,None]
+for e in (eL,eR): dV[e]=FD(V[e&~cor].mean(0)[None])[0]
+V=V+dV; print('moved mm max',1000*np.abs(dV).max(0))
 
 # v4, Harvey's own corrections: fuller lips, a closed-lip smile, and no teeth at the corners of the mouth
 pu,pl=a_,b_; ox=np.argsort(V[pu][:,0]); px=V[pu][ox,0]; ly=(V[pu][ox,1]+V[pl][ox,1])/2; lz=(V[pu][ox,2]+V[pl][ox,2])/2
@@ -123,27 +131,9 @@ cq=near*ss((np.abs(V[:,0]-mx)-hw*.45)/(hw*.55))*(1-ss((np.abs(V[:,0]-mx)-hw*1.1)
 for nme,u_mm in (('happy',.0046),('smile_wide',.0036)): targets[nme][:,1]+=cq*u_mm
 for nme in ('open','round','surprise','wide'): targets[nme][tong]+=np.array([0,-.007,-.007])
 
-# more hair on top: lift the scanned hair, then add fine strands swept up and back like his photos
-hv=np.unique(F[hairF]); topY=V[ext][:,1].max(); lift=ss((P[hv][:,1]-(eyeY+.052))/.05); P=P.copy()
-P[hv,1]+=lift*.003; P[hv,2]+=lift*.002; P[hv,0]=cx+(P[hv,0]-cx)*(1+.035*lift); PA=P
-rs=np.random.default_rng(11); hm_=trimesh.Trimesh(P,F[hairF],process=False); sp_,sf=trimesh.sample.sample_surface(hm_,9000,seed=5); sn=hm_.face_normals[sf]
-flip=((sp_-np.array([cx,eyeY+.03,-.02]))*sn).sum(1)<0; sn=np.where(flip[:,None],-sn,sn)
-okh=(sp_[:,1]>eyeY+.058)&(sn[:,1]>-.15); sp_,sn=sp_[okh][:5200],sn[okh][:5200]; SV=[];SF=[];SC=[];SN_=[]
-fr=ss((sp_[:,2]-.02)/.06); tp=ss((sp_[:,1]-(eyeY+.075))/.03)
-for i in range(len(sp_)):
-    o=sp_[i]-sn[i]*.004; sidev=np.sign(sp_[i,0]-cx)*min(1,abs(sp_[i,0]-cx)/.05)
-    wave=np.sin(sp_[i,0]*95+1.3)*.35+np.sin(sp_[i,2]*70)*.2
-    # rise a little at the hairline, then lie back along the head
-    d0=sn[i]*(.10+.22*fr[i])+np.array([sidev*.12+wave*.5,.02+.42*fr[i],-.80+.38*fr[i]])+rs.normal(0,.10,3); d0/=np.linalg.norm(d0)
-    d1=np.array([sidev*.22+wave*.55,-.28-.2*(1-tp[i]),-.95])-sn[i]*.12+rs.normal(0,.13,3); L_=(.015+.008*tp[i])*rs.uniform(.75,1.25); wd=rs.uniform(.0006,.0011)
-    pt=[]; c_=o.copy()
-    for j in range(5): pt.append(c_.copy()); dd=d0*(1-j/5*.75)+d1*(j/5*.75); dd/=np.linalg.norm(dd); c_=c_+dd*L_/4*(.9 if j else 1)
-    pt=np.array(pt); tn=np.cross(pt[1]-pt[0],np.array([0,0,1.])+rs.normal(0,.3,3)); tn/=np.linalg.norm(tn)+1e-9; b=len(SV); g0=rs.choice([.050,.070,.095,.135],p=[.42,.34,.20,.04])
-    for j in range(5):
-        w_=wd*(1-j/4.6); 
-        for q_ in (-1,1): SV.append(pt[j]+tn*w_*q_); SN_.append(sn[i]*.6+np.array([0,.4,.3])); SC.append(np.array([1,.97,1.0])*g0*(.55+.55*j/4))
-    for j in range(4): k_=b+2*j; SF+= [[k_,k_+1,k_+2],[k_+1,k_+3,k_+2]]
-SV=np.array(SV,np.float32); SF=np.array(SF,np.uint32); SC=np.clip(np.array(SC),0,1).astype(np.float32); SN_=np.array(SN_); SN_=(SN_/np.linalg.norm(SN_,axis=1,keepdims=True)).astype(np.float32); print('strands',len(SV)//10,'top gain mm',1000*(SV[:,1].max()-topY))
+# v6 hair: smooth base plus wavy locks and a front curl
+import hair6
+UVv=np.zeros((len(V),2)); UVv[T.reshape(-1)]=TUV.reshape(-1,2); SV,SF,SC,SN_=hair6.make(V,nrm(V,T),T,ext,UVv,A,cx,eyeY)
 blob=bytearray(); views=[]; accs=[]
 def view(b,t=None):
     while len(blob)%4: blob.append(0)
@@ -153,13 +143,15 @@ def view(b,t=None):
 def acc(a,typ,ct,t=None,mm=False,norm=False):
     a=np.ascontiguousarray(a); x={'bufferView':view(a.tobytes(),t),'componentType':ct,'count':len(a),'type':typ}
     if mm: x['min']=a.min(0).tolist(); x['max']=a.max(0).tolist()
+    if norm: x['normalized']=True
     accs.append(x); return len(accs)-1
 def sparse(d):
     d=d.astype(np.float32); mv=np.where(np.abs(d).max(1)>1e-5)[0].astype(np.uint32); x={'componentType':5126,'count':len(d),'type':'VEC3','min':d.min(0).tolist(),'max':d.max(0).tolist()}
     if len(mv): iv=view(mv.tobytes()); vv=view(d[mv].tobytes()); x['sparse']={'count':len(mv),'indices':{'bufferView':iv,'componentType':5125},'values':{'bufferView':vv}}
     accs.append(x); return len(accs)-1
 def img(a,q): return view(cv2.imencode('.jpg',a,[cv2.IMWRITE_JPEG_QUALITY,q])[1].tobytes())
-skinpng=cv2.resize(cv2.imread('skin.png'),(1536,1536),interpolation=cv2.INTER_AREA); 
+shape6.skin6(V,ext,T,TUV,nrm(V,T))
+skinpng=cv2.resize(cv2.imread('skin6.png'),(1536,1536),interpolation=cv2.INTER_AREA); 
 def um(ii): 
     m_=np.zeros((H,W),np.uint8)
     for q_ in suv[F[ii]]: cv2.fillPoly(m_,[np.round(q_%1.0000001*[W,H]).astype(np.int32)],1)
@@ -183,24 +175,31 @@ for p in ('skin','inner','teeth','tongue','eye_l','eye_r'):
     if p=='skin':
         key=np.concatenate([T[ii].reshape(-1,1).astype(np.float64),np.round(TUV[ii].reshape(-1,2),5)],1); uq,inv=np.unique(key,axis=0,return_inverse=True); used=uq[:,0].astype(int); f=inv.reshape(-1,3); uvv=np.stack([uq[:,1],1-uq[:,2]],1).astype(np.float32)
     else: used,inv=np.unique(T[ii],return_inverse=True); f=inv.reshape(-1,3)
-    pv=piv.get(p,np.zeros(3)); at={'POSITION':acc((V[used]-pv).astype(np.float32),'VEC3',5126,34962,True),'NORMAL':acc(NV[used],'VEC3',5126,34962)}
+    pv=piv.get(p,np.zeros(3)); PS=(V[used]-pv).astype(np.float32); NS=NV[used]; ex_=0
+    if p in piv:   # a small light reflection, so the eyes look alive
+        rr=np.linalg.norm(PS[iris[used]|pup[used]],axis=1).max()+.0009; ga=gaze[p]; EX=[];EF=[]
+        for dx_,dy_,rd in ((-.15,.15,.00125),(.13,-.12,.0006)):
+            yw,pt=ga[0]+dx_,-ga[1]+dy_; dn=np.array([np.sin(yw)*np.cos(pt),np.sin(pt),np.cos(yw)*np.cos(pt)]); sx=np.cross([0,1,0],dn); sx/=np.linalg.norm(sx); sy=np.cross(dn,sx); b0=len(PS)+len(EX); EX.append(dn*rr); EX+=[dn*rr+rd*(np.cos(q)*sx+np.sin(q)*sy) for q in np.arange(12)*np.pi/6]; EF+=[[b0,b0+1+i,b0+1+(i+1)%12] for i in range(12)]
+        ex_=len(EX); PS=np.r_[PS,np.array(EX,np.float32)].astype(np.float32); NS=np.r_[NS,np.tile([0,0,1.],(ex_,1))].astype(np.float32); f=np.r_[f,np.array(EF)]
+    at={'POSITION':acc(PS,'VEC3',5126,34962,True),'NORMAL':acc(NS,'VEC3',5126,34962)}
     if p=='skin': at['TEXCOORD_0']=acc(uvv,'VEC2',5126,34962)
     if p in('eye_l','eye_r','inner','teeth'):
         col=np.tile(np.array([.60,.56,.53],np.float32),(len(used),1))
         if p=='teeth': col[:]=np.array([1.,.97,.92])*(.06+.94*(1-ss((np.abs(V[used][:,0]-mx)-.009)/.009)))[:,None]*np.where(isin('upper_teeth_and_gums')[used],1,.22)[:,None]
         elif p=='inner': col[:]=(.46,.24,.16); col[np.linalg.norm(V0[used]-V0[idx('nose_region')].mean(0),axis=1)<.032]=(.10,.035,.025); col[sock[used]]=(.10,.025,.025)
-        else: col[iris[used]]=(.065,.026,.011); col[pup[used]]=(.004,.003,.003)
+        else: col[iris[used]]=(.150,.075,.038); col[pup[used]]=(.004,.003,.003)
+        if ex_: col=np.r_[col,np.tile([.95,.95,.92],(ex_,1))].astype(np.float32); col[-13:]*=.45
         at['COLOR_0']=acc(col,'VEC3',5126,34962)
-    prim={'attributes':at,'indices':acc(f.astype(np.uint32).reshape(-1),'SCALAR',5125,34963),'material':0 if p=='skin' else 2,'targets':[{'POSITION':sparse(targets[n][used])} for n in names]}
+    prim={'attributes':at,'indices':acc(f.astype(np.uint32).reshape(-1),'SCALAR',5125,34963),'material':0 if p=='skin' else 2,'targets':[{'POSITION':sparse(np.r_[targets[n][used],np.zeros((ex_,3))])} for n in names]}
     meshes.append({'name':p,'primitives':[prim],'weights':[0.]*len(names),'extras':{'targetNames':names}}); nodes.append({'name':p,'mesh':len(meshes)-1,'translation':np.asarray(pv,float).tolist(),**({'extras':{'rest':gaze[p]}} if p in gaze else {})})
-for p,ii in (('hair',hairF),('body',bodyF)):
+for p,ii in (('body',bodyF),):
     q=np.round(P,5); _,inv=np.unique(q,axis=0,return_inverse=True); inv=inv.ravel(); fw=inv[F[ii]]; vv=np.zeros((inv.max()+1,3)); vv[inv]=P; nn=nrm(vv,fw); used,iv=np.unique(F[ii],return_inverse=True)
     pos=P[used].astype(np.float32); at={'POSITION':acc(pos,'VEC3',5126,34962,True),'NORMAL':acc(nn[inv[used]],'VEC3',5126,34962),'TEXCOORD_0':acc(suv[used].astype(np.float32),'VEC2',5126,34962)}
     meshes.append({'name':p,'primitives':[{'attributes':at,'indices':acc(iv.astype(np.uint32).reshape(-1),'SCALAR',5125,34963),'material':1}]}); nodes.append({'name':p,'mesh':len(meshes)-1})
-at={'POSITION':acc(SV,'VEC3',5126,34962,True),'NORMAL':acc(SN_,'VEC3',5126,34962),'COLOR_0':acc(SC,'VEC3',5126,34962)}
+at={'POSITION':acc(SV,'VEC3',5126,34962,True),'NORMAL':acc(SN_,'VEC3',5126,34962),'COLOR_0':acc(np.c_[np.round(SC*255),np.full(len(SC),255)].astype(np.uint8),'VEC4',5121,34962,norm=True)}
 meshes.append({'name':'strands','primitives':[{'attributes':at,'indices':acc(SF.reshape(-1),'SCALAR',5125,34963),'material':2}]}); nodes.append({'name':'strands','mesh':len(meshes)-1})
 nodes.append({'name':'harvey_talking','children':list(range(len(nodes)))})
 while len(blob)%4: blob.append(0)
 G={'asset':{'version':'2.0','generator':'DR GPT Hologram','copyright':'Likeness: Harvey Castro, MD. Fitted to GNM Head by Google, Apache License 2.0'},'scene':0,'scenes':[{'nodes':[len(nodes)-1]}],'nodes':nodes,'meshes':meshes,'materials':mats,'textures':[{'source':0},{'source':1}],'images':images,'accessors':accs,'bufferViews':views,'buffers':[{'byteLength':len(blob)}]}
 js=json.dumps(G,separators=(',',':')).encode(); js+=b' '*(-len(js)%4)
-open('harvey_talking_v5.glb','wb').write(struct.pack('<III',0x46546C67,2,28+len(js)+len(blob))+struct.pack('<II',len(js),0x4E4F534A)+js+struct.pack('<II',len(blob),0x004E4942)+bytes(blob)); print('bytes',28+len(js)+len(blob))
+open('harvey_talking_v6.glb','wb').write(struct.pack('<III',0x46546C67,2,28+len(js)+len(blob))+struct.pack('<II',len(js),0x4E4F534A)+js+struct.pack('<II',len(blob),0x004E4942)+bytes(blob)); print('bytes',28+len(js)+len(blob))

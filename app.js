@@ -1047,7 +1047,7 @@ var GNM_BASE = 'https://cdn.jsdelivr.net/gh/Hacastro/drgpt-hologram@71ea442522bb
 /* v6.0: the talking AI face is Harvey Castro's own likeness, made from his 3D scan and photo and
    fitted to Google's GNM Head (Apache 2.0) so it can move. Always labelled as an AI version of him.
    It looks at you: the head turns toward your tracked eye and each eyeball aims straight at it. */
-var GNM_FILE = 'harvey_talking_v5.glb';
+var GNM_FILE = 'harvey_talking_v6.glb';
 var GNM_NAME = 'AI version of Harvey Castro, MD, DR GPT\u2122';
 var GNM_MOODS = [
   ['Smiling at you', { happy: 0.75 }],
@@ -1071,7 +1071,7 @@ function gnmHoloMaterial(part, uni, map) {
     m.emissiveMap = map; m.emissive = new THREE.Color(0xffffff);
     m.emissiveIntensity = part === 'skin' ? 0.50 : 0.42;
     m.color.setScalar(part === 'skin' ? 0.40 : (part === 'hair' ? 0.8 : 0.42));
-  } else if (eye) { m.color.setScalar(1.15); m.emissive = new THREE.Color(0x24140a); }
+  } else if (eye) { m.color.setScalar(1.15); m.emissive = new THREE.Color(0x0d0a08); }
   else if (part === 'tongue') { m.color.setHex(0x5a2c28); }
   else if (part === 'teeth') { m.color.setHex(0x9a958c); /* shaded toward the back, so no teeth show at the corners */ }
   if (part === 'skin' || part === 'hair' || part === 'body') {
@@ -1085,7 +1085,8 @@ function gnmHoloMaterial(part, uni, map) {
           /* black hair stays black: take the coloured room light out of dark areas */
           'float gy = dot(gl_FragColor.rgb, vec3(0.33)); gl_FragColor.rgb = mix(vec3(gy), gl_FragColor.rgb, smoothstep(0.10, 0.34, gy));',
           'float sweep = exp(-pow((vHy - (-0.1 + mod(uTime * 0.07, 0.8))) * 90.0, 2.0));',
-          'gl_FragColor.rgb += vec3(0.30, 0.90, 0.82) * (fres * ' + (part === 'skin' ? '0.22' : '0.16') + ' + sweep * 0.10);',
+          /* dark hair keeps its colour at the edges; the light sweep stays faint on the face */
+          'gl_FragColor.rgb += vec3(0.30, 0.90, 0.82) * (fres * ' + (part === 'skin' ? '0.22 * mix(0.22, 1.0, smoothstep(0.10, 0.34, gy))' : '0.16') + ' + sweep * ' + (part === 'skin' ? '0.045' : '0.10') + ');',
           /* the jacket dissolves into light */
           'float edge = smoothstep(-0.13, 0.01, vHy);',
           'if (edge < 0.99 && fract(vHy * 170.0 - uTime * 0.4) > edge) { discard; }',
