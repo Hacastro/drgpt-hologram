@@ -1,4 +1,4 @@
-/* DR GPT(TM) hologram feature v1.1, 2026-12-21. ES5.
+/* DR GPT(TM) hologram feature v1.2, 2026-12-21. ES5.
    Homepage band for the Living AI face, plus one Explore menu link on every page. */
 (function () {
   'use strict';
@@ -21,11 +21,11 @@
     document.head.appendChild(st);
     var s = document.createElement('section');
     s.id = 'hologram-feature'; s.setAttribute('aria-labelledby', 'hf-t');
-    s.innerHTML = '<div class="hf-w"><div><h2 id="hf-t">Meet the AI face that looks back at you</h2>' +
-      '<p>Open my 3D hologram on your phone or laptop. The face turns to follow you, smiles, and introduces itself in English or Spanish. No glasses and no app to install.</p>' +
+    s.innerHTML = '<div class="hf-w"><div><h2 id="hf-t">Meet the AI version of me</h2>' +
+      '<p>Open my 3D hologram on your phone or laptop. It looks you in the eye, smiles, and introduces itself in English or Spanish. No glasses and no app to install.</p>' +
       '<a class="hf-b" href="' + URL_FACE + '">Open the hologram</a>' +
-      '<p class="hf-n">Works without a camera. Turn on Eyes and it follows where you are. The face is a Google GNM model, not a real person. The voice is an AI version of mine.</p></div>' +
-      '<a class="hf-m" href="' + URL_FACE + '" tabindex="-1" aria-hidden="true"><img class="hf-i" width="800" height="800" loading="lazy" alt="" src="' + base + 'exports/hologram-ai-face-800_v2.webp"></a></div>';
+      '<p class="hf-n">Works without a camera. Turn on Eyes and it follows where you are. The face comes from my own 3D scan and the voice is an AI copy of mine.</p></div>' +
+      '<a class="hf-m" href="' + URL_FACE + '" tabindex="-1" aria-hidden="true"><img class="hf-i" width="800" height="800" loading="lazy" alt="" src="' + base + 'exports/hologram-ai-harvey-800_v3.webp"></a></div>';
     before.parentNode.insertBefore(s, before);
   }
   var tries = 0;
@@ -35,7 +35,7 @@
     if (!ref) { if (++tries < 40) { setTimeout(menu, 150); } return; }
     if (m.querySelector('a[href^="/tools/hologram"]')) { return; }
     a = document.createElement('a'); a.href = URL_FACE;
-    a.innerHTML = '3D Hologram<small>An AI face that looks back at you</small>';
+    a.innerHTML = '3D Hologram<small>The AI version of me that speaks</small>';
     ref.parentNode.insertBefore(a, ref);
   }
   function go() { band(); menu(); }

@@ -106,3 +106,8 @@ It is the model's average face, not a real person. `gnm_head_holo_v3.glb` was ex
 ## The AI face speaks (2026-12-21)
 
 `face-voice.js` plays two cached recordings (English, Spanish) of an AI version of Harvey Castro's voice and moves the face's mouth from the recording's own letter timings. `tools_face/` holds the model builder and the track maker. The face is Google's GNM Head model (Apache 2.0), not a real person.
+
+
+## AI Harvey (2026-12-21)
+
+The `face` scene now shows `harvey_talking_v1.glb`: Harvey Castro's own likeness, made at his request from his 3D scan and photo, fitted to Google's GNM Head (Apache 2.0) so it can speak. Always label it as an AI version of him. Build steps are in `tools_face/harvey/`.
