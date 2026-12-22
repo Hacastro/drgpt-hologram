@@ -33,6 +33,7 @@ for l in ('en', 'es'):
     for s, q in caps:
         if J and not re.search(r'[.!?]$', J[-1][1]) and len(J[-1][1]) + len(q) < 74: J[-1][1] += ' ' + q
         else: J.append([s, q])
+    J = [[s, q.replace('Doctor GPT', 'DR GPT™')] for s, q in J]
     cue = lambda w: round(keep[txt.lower().index(w)][1], 2)
     out[l] = {'fps': FPS, 'dur': round(n / FPS, 2), 'o': enc(W[:, 0]), 'r': enc(W[:, 1]), 'w': enc(W[:, 2]), 'caps': J,
       'smile': cue('smile' if l == 'en' else 'sonre'), 'wow': cue('surprised' if l == 'en' else 'sorprend')}
