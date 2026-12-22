@@ -1043,7 +1043,7 @@ function scanModel(file, label) {
   }
   return grp;
 }
-var GNM_BASE = 'https://cdn.jsdelivr.net/gh/Hacastro/drgpt-hologram@1105b4cb759d2198545163f7d4e5547780430544/';
+var GNM_BASE = 'https://cdn.jsdelivr.net/gh/Hacastro/drgpt-hologram@e218406d98bc4f2acec5a70d59c5513c0722647c/';
 /* v6.0: the talking AI face is Harvey Castro's own likeness, made from his 3D scan and photo and
    fitted to Google's GNM Head (Apache 2.0) so it can move. Always labelled as an AI version of him.
    It looks at you: the head turns toward your tracked eye and each eyeball aims straight at it. */
