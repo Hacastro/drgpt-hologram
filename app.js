@@ -1047,7 +1047,7 @@ var GNM_BASE = 'https://cdn.jsdelivr.net/gh/Hacastro/drgpt-hologram@e218406d98bc
 /* v6.0: the talking AI face is Harvey Castro's own likeness, made from his 3D scan and photo and
    fitted to Google's GNM Head (Apache 2.0) so it can move. Always labelled as an AI version of him.
    It looks at you: the head turns toward your tracked eye and each eyeball aims straight at it. */
-var GNM_FILE = 'harvey_talking_v3.glb';
+var GNM_FILE = 'harvey_talking_v4.glb';
 var GNM_NAME = 'AI version of Harvey Castro, MD, DR GPT\u2122';
 var GNM_MOODS = [
   ['Smiling at you', { happy: 0.75 }],
@@ -1060,7 +1060,7 @@ var GNM_MOODS = [
 function gnmHoloMaterial(part, uni, map) {
   /* natural skin, with a thin teal light on the edges so it still reads as a hologram */
   var eye = part === 'eye_l' || part === 'eye_r', m = new THREE.MeshStandardMaterial({
-    map: map || null, vertexColors: eye || part === 'inner', side: THREE.DoubleSide, metalness: 0,
+    map: map || null, vertexColors: eye || part === 'inner' || part === 'teeth' || part === 'strands', side: THREE.DoubleSide, metalness: 0,
     color: { teeth: 0xcfc6b8, tongue: 0x94473f, body: 0xd8d8dc }[part] || 0xffffff,
     roughness: eye ? 0.14 : (part === 'skin' ? 0.86 : 1)
   });
@@ -1073,7 +1073,7 @@ function gnmHoloMaterial(part, uni, map) {
     m.color.setScalar(part === 'skin' ? 0.40 : (part === 'hair' ? 0.8 : 0.42));
   } else if (eye) { m.color.setScalar(1.15); m.emissive = new THREE.Color(0x24140a); }
   else if (part === 'tongue') { m.color.setHex(0x5a2c28); }
-  else if (part === 'teeth') { m.color.setHex(0x8f8a82); m.emissive = new THREE.Color(0x2a2826); }
+  else if (part === 'teeth') { m.color.setHex(0x9a958c); /* shaded toward the back, so no teeth show at the corners */ }
   if (part === 'skin' || part === 'hair' || part === 'body') {
     m.onBeforeCompile = function (sh) {
       sh.uniforms.uTime = uni.uTime;
